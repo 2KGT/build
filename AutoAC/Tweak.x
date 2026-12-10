@@ -23,7 +23,7 @@
 #import "BuildInfo.h"
 #endif
 #ifndef TWEAK_BUILD_VERSION
-#define TWEAK_BUILD_VERSION @"2.1.164"
+#define TWEAK_BUILD_VERSION @"2.1.166"
 #endif
 #ifndef TWEAK_UPSTREAM_COUNT
 #define TWEAK_UPSTREAM_COUNT 0
@@ -10143,28 +10143,6 @@ static void ACGPresentTabEditor(void) {
 }
 @end
 
-// Một dòng chú thích của biểu đồ tròn: chấm màu + tên, dòng dưới là số liệu
-static UIView *AutoACLegendRow(NSString *name, NSString *detail, UIColor *color) {
-    UIView *dot = [[UIView alloc] init];
-    dot.translatesAutoresizingMaskIntoConstraints = NO;
-    dot.backgroundColor = color;
-    dot.layer.cornerRadius = 5;
-    [dot.widthAnchor constraintEqualToConstant:10].active = YES;
-    [dot.heightAnchor constraintEqualToConstant:10].active = YES;
-    UILabel *n = AutoACLabel(name, 12.5, UIFontWeightSemibold, UIColor.labelColor);
-    n.lineBreakMode = NSLineBreakByTruncatingTail;
-    UILabel *d = AutoACLabel(detail, 10.5, UIFontWeightRegular, UIColor.secondaryLabelColor);
-    d.font = [UIFont monospacedDigitSystemFontOfSize:10.5 weight:UIFontWeightRegular];
-    UIStackView *text = [[UIStackView alloc] initWithArrangedSubviews:@[n, d]];
-    text.axis = UILayoutConstraintAxisVertical;
-    text.spacing = 0;
-    UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[dot, text]];
-    row.axis = UILayoutConstraintAxisHorizontal;
-    row.alignment = UIStackViewAlignmentCenter;
-    row.spacing = 8;
-    return row;
-}
-
 static AutoACDonutView *AutoACMakeDonut(NSArray<NSNumber *> *values, NSArray<UIColor *> *colors, double total, CGFloat size, CGFloat thickness, NSString *top, NSString *bottom) {
     AutoACDonutView *d = [[AutoACDonutView alloc] init];
     d.translatesAutoresizingMaskIntoConstraints = NO;
@@ -10256,13 +10234,173 @@ static UIView *AutoACChartCard(NSString *title, NSArray<UIView *> *rows) {
 
 // Tên ngắn, màu và ghi chú của từng thư mục gốc trong biểu đồ phân bổ
 static void AutoACStorageStyle(NSString *tag, NSString **name, NSString **note, UIColor **color) {
-    if ([tag isEqualToString:@"Documents"]) { *name = @"Documents"; *note = AutoACT(@"video đã tải, dữ liệu"); *color = UIColor.systemBlueColor; }
-    else if ([tag isEqualToString:@"Library/Caches"]) { *name = @"Cache"; *note = AutoACT(@"dọn được"); *color = UIColor.systemOrangeColor; }
+    if ([tag isEqualToString:@"Documents"]) { *name = AutoACT(@"Video đã tải & tài liệu"); *note = nil; *color = UIColor.systemBlueColor; }
+    else if ([tag isEqualToString:@"Library/Caches"]) { *name = AutoACT(@"Bộ nhớ đệm"); *note = nil; *color = UIColor.systemOrangeColor; }
     else if ([tag isEqualToString:@"Library/Application Support"]) { *name = AutoACT(@"Dữ liệu app"); *note = nil; *color = UIColor.systemPurpleColor; }
     else if ([tag isEqualToString:@"Library/WebKit"]) { *name = AutoACT(@"Dữ liệu web"); *note = AutoACT(@"đăng nhập, trang"); *color = UIColor.systemTealColor; }
     else if ([tag isEqualToString:@"Library/Saved Application State"]) { *name = AutoACT(@"Trạng thái app"); *note = nil; *color = UIColor.systemPinkColor; }
-    else if ([tag isEqualToString:@"tmp"]) { *name = AutoACT(@"Tệp tạm"); *note = AutoACT(@"dọn được"); *color = UIColor.systemYellowColor; }
-    else { *name = AutoACT(@"Khác"); *note = nil; *color = UIColor.systemGrayColor; }
+    else if ([tag isEqualToString:@"tmp"]) { *name = AutoACT(@"Tệp tạm thời"); *note = nil; *color = UIColor.systemYellowColor; }
+    else { *name = AutoACT(@"Dữ liệu khác"); *note = nil; *color = UIColor.systemGrayColor; }
+}
+
+// ── Dọn dẹp có chọn lọc: mỗi mục trong chú thích có mức rủi ro và hậu quả riêng ──
+static NSMutableSet<NSString *> *gCleanSel;   // các thư mục đang được tích để dọn
+
+// Mức rủi ro: 0 = có thể dọn, 1 = quan trọng, 2 = rủi ro cao, 3 = nên giữ (không dọn được ở đây)
+static void AutoACCleanMeta(NSString *tag, NSInteger *level, NSString **riskText, NSString **effect, UIColor **color) {
+    if ([tag isEqualToString:@"Library/Caches"]) { *level = 0; *riskText = AutoACT(@"Có thể tải lại"); *effect = AutoACT(@"ảnh, dữ liệu xem trước sẽ tải lại khi cần"); *color = UIColor.systemGreenColor; }
+    else if ([tag isEqualToString:@"tmp"]) { *level = 0; *riskText = AutoACT(@"Có thể dọn"); *effect = AutoACT(@"tệp trung gian, không ảnh hưởng"); *color = UIColor.systemGreenColor; }
+    else if ([tag isEqualToString:@"Library/Saved Application State"]) { *level = 0; *riskText = AutoACT(@"Có thể dọn"); *effect = AutoACT(@"app mở lại ở màn hình đầu"); *color = UIColor.systemGreenColor; }
+    else if ([tag isEqualToString:@"Library/Application Support"]) { *level = 1; *riskText = AutoACT(@"Quan trọng"); *effect = AutoACT(@"mất ảnh offline và dữ liệu phụ, app tải lại chậm hơn"); *color = UIColor.systemOrangeColor; }
+    else if ([tag isEqualToString:@"Library/WebKit"]) { *level = 2; *riskText = AutoACT(@"Rủi ro cao"); *effect = AutoACT(@"đăng xuất YouTube, mất cookie và dữ liệu web"); *color = UIColor.systemRedColor; }
+    else if ([tag isEqualToString:@"Documents"]) { *level = 2; *riskText = AutoACT(@"Rủi ro cao"); *effect = AutoACT(@"mất vĩnh viễn video và tệp đã tải"); *color = UIColor.systemRedColor; }
+    else { *level = 3; *riskText = AutoACT(@"Nên giữ lại"); *effect = AutoACT(@"cài đặt của app và hệ thống, không dọn ở đây"); *color = UIColor.systemGrayColor; }
+}
+
+static unsigned long long AutoACSelectedBytes(void) {
+    unsigned long long sum = 0;
+    for (NSArray *r in gStorageBreakdown) if ([gCleanSel containsObject:r[0]]) sum += [r[1] unsignedLongLongValue];
+    return sum;
+}
+
+static unsigned long long AutoACRemoveAllIn(NSString *dir) {
+    NSFileManager *fm = NSFileManager.defaultManager;
+    unsigned long long freed = 0;
+    for (NSString *name in [fm contentsOfDirectoryAtPath:dir error:nil]) {
+        NSString *full = [dir stringByAppendingPathComponent:name];
+        unsigned long long sz = AutoACDirectorySize(full);
+        if ([fm removeItemAtPath:full error:nil]) freed += sz;
+    }
+    return freed;
+}
+
+static unsigned long long AutoACCleanTags(NSSet<NSString *> *tags) {
+    unsigned long long freed = 0;
+    NSString *home = NSHomeDirectory();
+    for (NSString *tag in tags) {
+        if ([tag isEqualToString:@"Library/Caches"]) {
+            NSString *caches = [home stringByAppendingPathComponent:tag];
+            freed += AutoACRemoveContents(caches, kManualCleanAge);
+            AutoACPruneEmptyDirs(caches);
+            NSURLCache *shared = NSURLCache.sharedURLCache;
+            NSUInteger before = shared.currentDiskUsage;
+            [shared removeAllCachedResponses];
+            if (before > shared.currentDiskUsage) freed += before - shared.currentDiskUsage;
+        } else if ([tag isEqualToString:@"tmp"]) {
+            NSString *tmp = NSTemporaryDirectory();
+            freed += AutoACRemoveContents(tmp, kManualCleanAge);
+            AutoACPruneEmptyDirs(tmp);
+        } else if ([tag isEqualToString:@"Documents"] || [tag isEqualToString:@"Library/Application Support"] ||
+                   [tag isEqualToString:@"Library/WebKit"] || [tag isEqualToString:@"Library/Saved Application State"]) {
+            freed += AutoACRemoveAllIn([home stringByAppendingPathComponent:tag]);
+        }
+    }
+    gCacheMeasuredAt = 0;
+    return freed;
+}
+
+// Dọn các mục đã tích. Có mục quan trọng / rủi ro cao thì hỏi xác nhận trước. `done` luôn được gọi (kể cả khi huỷ)
+static void AutoACCleanSelected(void (^done)(void)) {
+    NSSet<NSString *> *tags = [gCleanSel copy];
+    if (tags.count == 0) {
+        AutoACShowHub(@"info.circle.fill", UIColor.systemOrangeColor, AutoACT(@"Chưa chọn mục nào"), AutoACT(@"Tích chọn mục cần dọn"), 2.0);
+        if (done) done();
+        return;
+    }
+    NSMutableString *warn = [NSMutableString string];
+    BOOL needRestart = NO;
+    for (NSString *tag in tags) {
+        NSInteger lv; NSString *rt, *ef; UIColor *c;
+        AutoACCleanMeta(tag, &lv, &rt, &ef, &c);
+        if (lv < 1) continue;
+        NSString *n, *note; UIColor *dc;
+        AutoACStorageStyle(tag, &n, &note, &dc);
+        [warn appendFormat:@"• %@ (%@): %@\n", n, rt, ef];
+        if (![tag isEqualToString:@"Documents"]) needRestart = YES;
+    }
+    void (^run)(void) = ^{
+        if (gCleaning) { if (done) done(); return; }
+        gCleaning = YES;
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+            unsigned long long freed = AutoACCleanTags(tags);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                gCleaning = NO;
+                for (NSString *tag in tags) {   // mục nguy hiểm tự bỏ tích sau khi dọn
+                    NSInteger lv; NSString *rt, *ef; UIColor *c;
+                    AutoACCleanMeta(tag, &lv, &rt, &ef, &c);
+                    if (lv >= 1) [gCleanSel removeObject:tag];
+                }
+                AutoACShowCacheHub(freed);
+                if (needRestart) AutoACRestartHint();
+                if (done) done();
+            });
+        });
+    };
+    if (warn.length == 0) { run(); return; }
+    [[UINotificationFeedbackGenerator new] notificationOccurred:UINotificationFeedbackTypeWarning];
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:AutoACT(@"Dọn dữ liệu quan trọng?")
+        message:[AutoACT(@"Các mục sau sẽ bị xoá và không khôi phục được:\n") stringByAppendingString:warn] preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:AutoACT(@"Huỷ") style:UIAlertActionStyleCancel handler:^(UIAlertAction *a) { if (done) done(); }]];
+    [alert addAction:[UIAlertAction actionWithTitle:AutoACT(@"Vẫn dọn") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) { run(); }]];
+    UIViewController *top = AutoACTopViewController();
+    if (top) [top presentViewController:alert animated:YES completion:nil]; else if (done) done();
+}
+
+// Một dòng chú thích: ô tích + chấm màu + tên, số liệu, mức rủi ro và hậu quả. Chạm cả dòng để tích / bỏ tích
+static UIView *AutoACCleanRow(NSString *tag, NSString *name, NSString *detail, UIColor *dotColor, void (^toggled)(void)) {
+    NSInteger level; NSString *riskText, *effect; UIColor *riskColor;
+    AutoACCleanMeta(tag, &level, &riskText, &effect, &riskColor);
+    BOOL selectable = level < 3;
+    UIImageView *check = [[UIImageView alloc] init];
+    check.translatesAutoresizingMaskIntoConstraints = NO;
+    check.contentMode = UIViewContentModeScaleAspectFit;
+    [check.widthAnchor constraintEqualToConstant:22].active = YES;
+    [check.heightAnchor constraintEqualToConstant:22].active = YES;
+    void (^paint)(void) = ^{
+        BOOL on = [gCleanSel containsObject:tag];
+        UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:19 weight:UIImageSymbolWeightMedium];
+        check.image = [UIImage systemImageNamed:!selectable ? @"lock.fill" : (on ? @"checkmark.circle.fill" : @"circle") withConfiguration:cfg];
+        check.tintColor = !selectable ? UIColor.tertiaryLabelColor : (on ? riskColor : UIColor.tertiaryLabelColor);
+    };
+    paint();
+    UIView *dot = [[UIView alloc] init];
+    dot.translatesAutoresizingMaskIntoConstraints = NO;
+    dot.backgroundColor = dotColor;
+    dot.layer.cornerRadius = 5;
+    [dot.widthAnchor constraintEqualToConstant:10].active = YES;
+    [dot.heightAnchor constraintEqualToConstant:10].active = YES;
+    UILabel *n = AutoACLabel(name, 12.5, UIFontWeightSemibold, UIColor.labelColor);
+    UIStackView *nameRow = [[UIStackView alloc] initWithArrangedSubviews:@[dot, n]];
+    nameRow.axis = UILayoutConstraintAxisHorizontal; nameRow.alignment = UIStackViewAlignmentCenter; nameRow.spacing = 6;
+    UILabel *d = AutoACLabel(detail, 10.5, UIFontWeightRegular, UIColor.secondaryLabelColor);
+    d.font = [UIFont monospacedDigitSystemFontOfSize:10.5 weight:UIFontWeightRegular];
+    UILabel *risk = [[UILabel alloc] init];
+    risk.numberOfLines = 0;
+    NSMutableAttributedString *as = [[NSMutableAttributedString alloc] initWithString:riskText attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:10.5 weight:UIFontWeightBold], NSForegroundColorAttributeName: riskColor}];
+    [as appendAttributedString:[[NSAttributedString alloc] initWithString:[@" · " stringByAppendingString:effect] attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:10.5], NSForegroundColorAttributeName: UIColor.secondaryLabelColor}]];
+    risk.attributedText = as;
+    UIStackView *text = [[UIStackView alloc] initWithArrangedSubviews:@[nameRow, d, risk]];
+    text.axis = UILayoutConstraintAxisVertical; text.spacing = 1;
+    UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[check, text]];
+    row.axis = UILayoutConstraintAxisHorizontal; row.alignment = UIStackViewAlignmentTop; row.spacing = 8;
+    row.translatesAutoresizingMaskIntoConstraints = NO;
+    row.userInteractionEnabled = NO;
+    UIButton *hit = [UIButton buttonWithType:UIButtonTypeCustom];
+    hit.translatesAutoresizingMaskIntoConstraints = NO;
+    [hit addSubview:row];
+    [NSLayoutConstraint activateConstraints:@[
+        [row.topAnchor constraintEqualToAnchor:hit.topAnchor constant:3], [row.bottomAnchor constraintEqualToAnchor:hit.bottomAnchor constant:-3],
+        [row.leadingAnchor constraintEqualToAnchor:hit.leadingAnchor], [row.trailingAnchor constraintEqualToAnchor:hit.trailingAnchor]]];
+    hit.layer.cornerRadius = 8;
+    AutoACAddHighlight(hit);
+    [hit addAction:[UIAction actionWithHandler:^(UIAction *a) {
+        if (!selectable) { [[UINotificationFeedbackGenerator new] notificationOccurred:UINotificationFeedbackTypeWarning]; return; }
+        if ([gCleanSel containsObject:tag]) [gCleanSel removeObject:tag]; else [gCleanSel addObject:tag];
+        [[UISelectionFeedbackGenerator new] selectionChanged];
+        paint();
+        if (toggled) toggled();
+    }] forControlEvents:UIControlEventTouchUpInside];
+    return hit;
 }
 
 // Khung xem dung lượng và dọn dẹp: mở từ "Xoá thủ công". Nút Dọn dẹp ngay luôn nổi ở đáy khung, dọn xong khung không đóng mà cập nhật số liệu.
@@ -10270,6 +10408,7 @@ static void AutoACPresentStoragePanel(void) {
     UIWindow *window = AutoACKeyWindow();
     if (!window || gMenu) return;
     gChartEntrance = YES; gChartEntranceIdx = 0;
+    gCleanSel = [NSMutableSet setWithArray:@[@"Library/Caches", @"tmp", @"Library/Saved Application State"]];   // mặc định chọn các mục an toàn
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.9 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ gChartEntrance = NO; });
     UIView *holder = [[UIView alloc] init];
     holder.translatesAutoresizingMaskIntoConstraints = NO;
@@ -10329,8 +10468,9 @@ static void AutoACPresentStoragePanel(void) {
             cfg.title = AutoACT(@"Đang dọn…");
             cfg.showsActivityIndicator = YES;
         } else {
-            BOOL nothing = gStorageBreakdown != nil && gStorageRemovable == 0;
-            cfg.title = (gStorageRemovable > 0) ? [NSString stringWithFormat:AutoACT(@"Dọn dẹp ngay · %@"), AutoACFormatBytes(gStorageRemovable)] : AutoACT(@"Dọn dẹp ngay");
+            BOOL nothing = gCleanSel.count == 0;
+            unsigned long long selBytes = AutoACSelectedBytes();
+            cfg.title = (selBytes > 0) ? [NSString stringWithFormat:AutoACT(@"Dọn dẹp ngay · %@"), AutoACFormatBytes(selBytes)] : AutoACT(@"Dọn dẹp ngay");
             cfg.image = [UIImage systemImageNamed:@"trash.fill"];
             if (nothing) cfg.baseBackgroundColor = [UIColor.systemBlueColor colorWithAlphaComponent:0.55];
         }
@@ -10379,36 +10519,21 @@ static void AutoACPresentStoragePanel(void) {
             AutoACStorageStyle(r[0], &n, &note, &c);
             double v = [r[1] doubleValue];
             NSString *detail = [NSString stringWithFormat:@"%@ · %.0f%%", AutoACFormatBytes([r[1] unsignedLongLongValue]), dataTotal > 0 ? v / dataTotal * 100.0 : 0];
-            if (note.length) detail = [detail stringByAppendingFormat:@" · %@", note];
-            [legend addObject:AutoACLegendRow(n, detail, c)];
+            [legend addObject:AutoACCleanRow(r[0], n, detail, c, ^{ updateButton(); })];
         }
         UIStackView *legendStack = [[UIStackView alloc] initWithArrangedSubviews:legend];
         legendStack.axis = UILayoutConstraintAxisVertical;
-        legendStack.spacing = 7;
-        AutoACDonutView *donut = AutoACMakeDonut(segV, segC, dataTotal, 132, 17, total, AutoACT(@"đã dùng"));
-        UIStackView *chartRow = [[UIStackView alloc] initWithArrangedSubviews:@[donut, legendStack]];
+        legendStack.spacing = 6;
+        [legendStack setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+        AutoACDonutView *donut = AutoACMakeDonut(segV, segC, dataTotal, 104, 15, total, AutoACT(@"đã dùng"));
+        [donut setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+        UIStackView *chartRow = [[UIStackView alloc] initWithArrangedSubviews:@[legendStack, donut]];   // chú thích bên trái, biểu đồ bên phải
         chartRow.axis = UILayoutConstraintAxisHorizontal;
-        chartRow.alignment = UIStackViewAlignmentCenter;
-        chartRow.spacing = 14;
-        [stack addArrangedSubview:AutoACChartCard(AutoACT(@"Phân bổ dung lượng"), @[chartRow, totalCaption])];
-
-        // Dọn dẹp: phần dọn được so với cache
-        double cacheTotal = (double)gStorageCacheTotal, removable = (double)gStorageRemovable;
-        NSString *pct = cacheTotal > 0 ? [NSString stringWithFormat:@"%.0f%%", removable / cacheTotal * 100.0] : @"0%";
-        double rest = MAX(0, cacheTotal - removable);
-        AutoACDonutView *ring = AutoACMakeDonut(@[@(removable), @(rest)], @[UIColor.systemGreenColor, UIColor.systemGrayColor], cacheTotal, 84, 11, pct, nil);
-        UIStackView *legendClean = [[UIStackView alloc] initWithArrangedSubviews:@[
-            AutoACLegendRow(AutoACT(@"Dọn được"), AutoACFormatBytes(gStorageRemovable), UIColor.systemGreenColor),
-            AutoACLegendRow(AutoACT(@"Giữ lại"), AutoACFormatBytes((unsigned long long)rest), UIColor.systemGrayColor)]];
-        legendClean.axis = UILayoutConstraintAxisVertical;
-        legendClean.spacing = 7;
-        UIStackView *cleanRow = [[UIStackView alloc] initWithArrangedSubviews:@[ring, legendClean]];
-        cleanRow.axis = UILayoutConstraintAxisHorizontal;
-        cleanRow.alignment = UIStackViewAlignmentCenter;
-        cleanRow.spacing = 14;
-        UILabel *keep = AutoACLabel(AutoACT(@"Chỉ xoá tệp cache cũ (Library/Caches, tmp). Giữ đăng nhập, video đã tải, cài đặt."), 10.5, UIFontWeightRegular, UIColor.secondaryLabelColor);
+        chartRow.alignment = UIStackViewAlignmentTop;
+        chartRow.spacing = 10;
+        UILabel *keep = AutoACLabel(AutoACT(@"Chạm vào từng dòng để tích chọn mục cần dọn. Mục xanh dọn an toàn; mục cam và đỏ có thể mất dữ liệu nên mặc định không chọn."), 10.5, UIFontWeightRegular, UIColor.secondaryLabelColor);
         keep.numberOfLines = 0;
-        [stack addArrangedSubview:AutoACChartCard(AutoACT(@"Dọn dẹp"), @[cleanRow, keep])];
+        [stack addArrangedSubview:AutoACChartCard(AutoACT(@"Phân bổ & dọn dẹp"), @[chartRow, totalCaption, keep])];
 
 
         // Mục lớn nhất
@@ -10441,13 +10566,12 @@ static void AutoACPresentStoragePanel(void) {
         [[UIImpactFeedbackGenerator new] impactOccurred];
         busy = YES;
         updateButton();
-        BOOL started = AutoACRunCleanupThen(YES, ^(unsigned long long freed) {
+        AutoACCleanSelected(^{
             busy = NO;
             gStorageRemovable = 0;
             if (weakFill) weakFill();   // số mới hiện ngay, rồi đo lại thật
             AutoACRefreshStorageReportForce(YES, ^{ if (weakFill) weakFill(); });
         });
-        if (!started) { busy = NO; updateButton(); }
     }] forControlEvents:UIControlEventTouchUpInside];
     fill();
     AutoACShowPanel(AutoACT(@"Xoá thủ công"), AutoACT(@"Dung lượng chi tiết và dọn dẹp"), holder, window.safeAreaInsets.top + 12,
@@ -10569,8 +10693,8 @@ static NSArray<AutoACItem *> *AutoACBuildItems(void) {
         AutoACT(@"Dùng nút … ở góc dưới bên phải video: mục Phát tiếp theo / Phát cuối cùng trong danh sách chờ của YouTube sẽ chạy vào danh sách cục bộ, không cần Premium và không hiện yêu cầu nâng cấp. Có thêm mục Danh sách chờ để xem, chạm để phát ngay hoặc xoá hết. Khi video đang xem sắp hết, app tự mở video đầu danh sách (chỉ chạy khi app đang mở, không chạy khi phát nền)."), nil)];
     [items addObject:ACSwitch(AutoACT(@"Trình phát"), AutoACT(@"Thời gian video"), AutoACT(@"Bật giờ thực và giờ kết thúc"), @"clock.fill",
         UIColor.systemIndigoColor, kShowClockKey,
-        AutoACT(@"Hiện một viên thuốc màu ngay trên thời lượng video ở thanh dưới: giờ hiện tại (vàng) → giờ video sẽ kết thúc (xanh, tính theo tốc độ phát). Video phát trực tiếp chỉ hiện giờ hiện tại."), nil)];
-    [items addObject:ACSwitch(AutoACT(@"Chung"), AutoACT(@"Logo Premium"), AutoACT(@"Bật logo Premium"), @"crown.fill",
+        AutoACT(@"Hiện một viên thuốc hai hàng thay khung thời gian gốc: hàng trên giờ hiện tại (vàng) → giờ video kết thúc (xanh, tính theo tốc độ phát), hàng dưới đã xem / tổng thời lượng. Video phát trực tiếp chỉ hiện giờ hiện tại."), nil)];
+    [items addObject:ACSwitch(AutoACT(@"Chung"), AutoACT(@"Premium logo"), AutoACT(@"Bật logo Premium"), @"crown.fill",
         UIColor.systemYellowColor, kPremiumLogoKey,
         AutoACT(@"Đổi logo YouTube ở thanh trên cùng thành logo Premium. Cần mở lại app."), restart)];
     [items addObject:ACAction(AutoACT(@"Tuỳ chỉnh tab"), AutoACT(@"Tab, thứ tự, Liquid Glass"), @"rectangle.bottomthird.inset.filled", UIColor.systemIndigoColor,
@@ -15976,7 +16100,8 @@ static void AutoACSnapFullscreen(UIView *bar, UIView *peek, NSInteger layout) {
 - (void)tick:(CADisplayLink *)link;
 @end
 #define kAutoACClockTag 0xAC7C10
-// Giờ thực + giờ kết thúc: nhãn riêng đặt ngay sau thời lượng video (WatchTimestampView) và các view cùng hàng sát nó
+static const void *kAutoACClockHidTsKey = &kAutoACClockHidTsKey;   // đánh dấu: AutoAC đã ẩn khung giờ gốc của YouTube
+// Viên thuốc thời gian duy nhất: "đã xem / tổng · giờ thực → giờ kết thúc". Thay khung WatchTimestampView gốc, cao bằng nút Overlay
 static void AutoACUpdateClock(UIView *bar) {
     UIView *peek = AutoACGetter(bar, @"peekableView");
     if (![peek isKindOfClass:UIView.class] || !peek.window) return;
@@ -15992,13 +16117,16 @@ static void AutoACUpdateClock(UIView *bar) {
     }
     UIView *parent = ts.superview;
     UILabel *lab = (UILabel *)[parent viewWithTag:kAutoACClockTag];
-    if (!ts || !parent || ![kPrefs boolForKey:kShowClockKey] || ts.hidden || CGRectGetHeight(ts.frame) < 4 || CGRectGetHeight(bar.bounds) < 8) { lab.hidden = YES; return; }
+    BOOL weHid = ts && objc_getAssociatedObject(ts, kAutoACClockHidTsKey) != nil;
+    void (^restore)(void) = ^{ if (weHid) { ts.hidden = NO; objc_setAssociatedObject(ts, kAutoACClockHidTsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC); } };
+    if (!ts || !parent || ![kPrefs boolForKey:kShowClockKey] || (ts.hidden && !weHid) || CGRectGetHeight(ts.frame) < 4 || CGRectGetHeight(bar.bounds) < 8) { lab.hidden = YES; restore(); return; }
     if (!lab) {
         lab = [[UILabel alloc] init];
         lab.tag = kAutoACClockTag;
         lab.userInteractionEnabled = NO;
         lab.textAlignment = NSTextAlignmentCenter;
-        lab.backgroundColor = [UIColor colorWithWhite:0 alpha:0.42];   // viên thuốc tối để số màu nổi trên mọi nền video
+        lab.numberOfLines = 2;
+        lab.backgroundColor = [UIColor colorWithWhite:0 alpha:0.42];
         lab.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.18].CGColor;
         lab.layer.borderWidth = 0.5;
         lab.clipsToBounds = YES;
@@ -16012,29 +16140,64 @@ static void AutoACUpdateClock(UIView *bar) {
     double cur = AutoACPlayerDouble(player, @[@"currentVideoMediaTime", @"currentVideoTime"]);
     double rate = AutoACPlayerDouble(player, @[@"currentPlaybackRate", @"playbackRate", @"currentRate"]);
     if (rate < 0.1 || rate > 8) rate = 1;
+    BOOL known = dur > 1 && dur < 172800 && cur >= 0 && cur <= dur + 1;
     NSDate *now = [NSDate date];
-    NSString *nowText = [fmt stringFromDate:now], *endText = nil;
-    if (dur > 1 && dur < 172800 && cur >= 0 && cur <= dur + 1) endText = [fmt stringFromDate:[now dateByAddingTimeInterval:MAX(0, dur - cur) / rate]];
-    NSString *plain = endText ? [NSString stringWithFormat:@"%@ → %@", nowText, endText] : nowText;
-    if (![lab.attributedText.string isEqualToString:plain]) {   // giờ thực màu vàng, mũi tên trắng mờ, giờ kết thúc màu xanh lá
-        UIFont *font = [UIFont monospacedDigitSystemFontOfSize:12.5 weight:UIFontWeightBold];
-        NSMutableAttributedString *as = [[NSMutableAttributedString alloc] initWithString:nowText attributes:@{NSFontAttributeName: font, NSForegroundColorAttributeName: [UIColor colorWithRed:1.0 green:0.84 blue:0.04 alpha:1]}];
-        if (endText) {
-            [as appendAttributedString:[[NSAttributedString alloc] initWithString:@" → " attributes:@{NSFontAttributeName: font, NSForegroundColorAttributeName: [UIColor colorWithWhite:1 alpha:0.75]}]];
-            [as appendAttributedString:[[NSAttributedString alloc] initWithString:endText attributes:@{NSFontAttributeName: font, NSForegroundColorAttributeName: [UIColor colorWithRed:0.19 green:0.82 blue:0.35 alpha:1]}]];
-        }
-        lab.attributedText = as;
-    }
-    // cao bằng các nút Overlay dưới (nếu chưa có thì 28)
+    NSString *nowText = [fmt stringFromDate:now];
+    NSString *endText = known ? [fmt stringFromDate:[now dateByAddingTimeInterval:MAX(0, dur - cur) / rate]] : nil;
+    NSString *(^clock)(double) = ^NSString *(double t) {
+        long v = (long)MAX(0, t);
+        return dur >= 3600 ? [NSString stringWithFormat:@"%ld:%02ld:%02ld", v / 3600, (v / 60) % 60, v % 60] : [NSString stringWithFormat:@"%ld:%02ld", v / 60, v % 60];
+    };
+    // chiều cao cố định bằng các nút Overlay dưới (chưa có nút thì 28); hai hàng chia đều chiều cao đó
     CGFloat h = 28;
     for (UIButton *b in [(NSDictionary *)objc_getAssociatedObject(bar, kAutoACBottomToolsKey) allValues]) if (!b.hidden && CGRectGetHeight(b.bounds) >= 20) { h = MIN(MAX(CGRectGetHeight(b.bounds), 22), 40); break; }
-    CGSize tsz = [lab sizeThatFits:CGSizeMake(300, h)];
+    CGFloat fs = known ? MIN(12.5, MAX(9, (h - 6) / 2.15)) : 12.5;
+    UIFont *font = [UIFont monospacedDigitSystemFontOfSize:fs weight:UIFontWeightBold];   // mọi số cùng một cỡ chữ
+    NSAttributedString *(^piece)(NSString *, UIColor *) = ^NSAttributedString *(NSString *t, UIColor *c) {
+        return [[NSAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: font, NSForegroundColorAttributeName: c}];
+    };
+    UIColor *white = UIColor.whiteColor, *dim = [UIColor colorWithWhite:1 alpha:0.6];
+    UIColor *yellow = [UIColor colorWithRed:1.0 green:0.84 blue:0.04 alpha:1], *green = [UIColor colorWithRed:0.19 green:0.82 blue:0.35 alpha:1];
+    NSAttributedString *(^build)(BOOL) = ^NSAttributedString *(BOOL withClock) {
+        NSMutableAttributedString *as = [[NSMutableAttributedString alloc] init];
+        if (known) {
+            if (withClock) {   // hàng trên: giờ thực → giờ kết thúc; hàng dưới: đã xem / tổng
+                [as appendAttributedString:piece(nowText, yellow)];
+                [as appendAttributedString:piece(@" → ", dim)];
+                [as appendAttributedString:piece(endText, green)];
+                [as appendAttributedString:piece(@"\n", white)];
+            }
+            [as appendAttributedString:piece(clock(cur), white)];
+            [as appendAttributedString:piece(@" / ", dim)];
+            [as appendAttributedString:piece(clock(dur), [UIColor colorWithWhite:1 alpha:0.85])];
+        } else [as appendAttributedString:piece(nowText, yellow)];
+        return as;
+    };
     CGRect tf = ts.frame;
-    CGRect f = CGRectMake(CGRectGetMinX(tf), CGRectGetMinY(tf) - h - 4, tsz.width + 22, h);   // đứng ngay trên thời lượng video
+    CGFloat x = known ? CGRectGetMinX(tf) : CGRectGetMaxX(tf) + 8;
+    CGFloat limit = CGRectGetWidth(parent.bounds) * 0.62;   // không lấn sang cụm nút bên phải; gặp nút chương cùng hàng thì dừng trước nó
+    for (UIView *sib in parent.subviews) {
+        if (sib == lab || sib == ts || sib.hidden || sib.alpha < 0.01 || CGRectGetHeight(sib.frame) < 4) continue;
+        CGRect r = sib.frame;
+        if (fabs(CGRectGetMidY(r) - CGRectGetMidY(tf)) > CGRectGetHeight(tf) * 0.7) continue;
+        if (CGRectGetMinX(r) > CGRectGetMinX(tf) + 20 && CGRectGetMinX(r) - 6 < limit) limit = CGRectGetMinX(r) - 6;
+    }
+    NSAttributedString *text = build(YES);
+    lab.attributedText = text;
+    CGFloat w = [lab sizeThatFits:CGSizeMake(400, h)].width + 20;
+    if (known && x + w > limit) {   // không đủ chỗ: rút gọn còn "đã xem / tổng"
+        text = build(NO);
+        lab.attributedText = text;
+        w = [lab sizeThatFits:CGSizeMake(400, h)].width + 20;
+    }
+    CGRect f = CGRectMake(x, known ? CGRectGetMaxY(tf) - h : CGRectGetMidY(tf) - h / 2, w, h);   // hai hàng: đáy viên thuốc thẳng đáy khung giờ gốc
+    if (known) {
+        if (!ts.hidden) { ts.hidden = YES; objc_setAssociatedObject(ts, kAutoACClockHidTsKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }   // viên thuốc này thay khung giờ gốc
+    } else restore();
     lab.hidden = NO;
-    lab.layer.cornerRadius = h / 2;
+    lab.layer.cornerRadius = MIN(h / 2, 14);
     if (!CGRectEqualToRect(lab.frame, f)) lab.frame = f;
-    if (fabs(lab.alpha - ts.alpha) > 0.01) lab.alpha = ts.alpha;
+    if (fabs(lab.alpha - ts.alpha) > 0.01) lab.alpha = ts.alpha;   // cùng nhịp ẩn/hiện với thanh điều khiển
 }
 
 @implementation AutoACBottomSync
@@ -17719,7 +17882,7 @@ static NSDictionary<NSString *, NSString *> *AutoACEnglishTable(void) {
         @"Dùng nút … ở góc dưới bên phải video: mục Phát tiếp theo / Phát cuối cùng trong danh sách chờ của YouTube sẽ chạy vào danh sách cục bộ, không cần Premium và không hiện yêu cầu nâng cấp. Có thêm mục Danh sách chờ để xem, chạm để phát ngay hoặc xoá hết. Khi video đang xem sắp hết, app tự mở video đầu danh sách (chỉ chạy khi app đang mở, không chạy khi phát nền).": @"Use the … button at the bottom right of a video: YouTube's Play next / Play last in queue items go into the local queue, with no Premium and no upgrade prompt. An extra Queue item lets you view, tap to play now, or clear the list. When the current video is about to end, the app opens the first video in the list (only while the app is open, not during background play).",
         @"Phát tiếp theo trong danh sách chờ": @"Play next in queue",
         @"Phát cuối cùng trong danh sách chờ": @"Play last in queue",
-        @"Logo Premium": @"Premium logo",
+        @"Premium logo": @"Premium logo",
         @"Bật logo Premium": @"Show Premium logo",
         @"Đổi logo YouTube ở thanh trên cùng thành logo Premium. Cần mở lại app.": @"Changes the YouTube logo in the top bar to the Premium logo. Requires restarting the app.",
         @"Phát tiếp theo": @"Play next",
@@ -18349,9 +18512,32 @@ static NSDictionary<NSString *, NSString *> *AutoACEnglishTable(void) {
         @"Dòng lặp ≥4 lần trong 3 giây (nghi vòng lặp bố cục): %@": @"Line repeated 4+ times within 3 s (possible layout loop): %@",
         @"Thời gian video": @"Video time",
         @"Bật giờ thực và giờ kết thúc": @"Show clock and end time",
-        @"Hiện một viên thuốc màu ngay trên thời lượng video ở thanh dưới: giờ hiện tại (vàng) → giờ video sẽ kết thúc (xanh, tính theo tốc độ phát). Video phát trực tiếp chỉ hiện giờ hiện tại.": @"Shows a colored pill right above the video length in the bottom bar: current time (yellow) → time the video will end (green, based on playback speed). Live streams show the current time only.",
+        @"Hiện một viên thuốc hai hàng thay khung thời gian gốc: hàng trên giờ hiện tại (vàng) → giờ video kết thúc (xanh, tính theo tốc độ phát), hàng dưới đã xem / tổng thời lượng. Video phát trực tiếp chỉ hiện giờ hiện tại.": @"Shows a two-row pill replacing the original time box: top row current time (yellow) → end time (green, based on playback speed), bottom row watched / total length. Live streams show the current time only.",
         @"đã dùng": @"used",
         @"Giữ lại": @"Kept",
+        @"tệp trung gian, không ảnh hưởng": @"intermediate files, no impact",
+        @"Vẫn dọn": @"Clean anyway",
+        @"Chạm vào từng dòng để tích chọn mục cần dọn. Mục xanh dọn an toàn; mục cam và đỏ có thể mất dữ liệu nên mặc định không chọn.": @"Tap a row to select what to clean. Green items are safe; orange and red items can lose data, so they are off by default.",
+        @"Chưa chọn mục nào": @"Nothing selected",
+        @"cài đặt của app và hệ thống, không dọn ở đây": @"app and system settings, not cleaned here",
+        @"mất ảnh offline và dữ liệu phụ, app tải lại chậm hơn": @"offline images and extra data are lost, app reloads slower",
+        @"Các mục sau sẽ bị xoá và không khôi phục được:\n": @"These items will be deleted and cannot be restored:\n",
+        @"Nên giữ lại": @"Better keep",
+        @"Tích chọn mục cần dọn": @"Select items to clean",
+        @"Có thể tải lại": @"Can be reloaded",
+        @"mất vĩnh viễn video và tệp đã tải": @"downloaded videos and files are lost for good",
+        @"Quan trọng": @"Important",
+        @"Có thể dọn": @"Safe to clean",
+        @"Phân bổ & dọn dẹp": @"Usage & cleanup",
+        @"Tệp tạm thời": @"Temporary files",
+        @"Rủi ro cao": @"High risk",
+        @"đăng xuất YouTube, mất cookie và dữ liệu web": @"signs you out of YouTube, loses cookies and web data",
+        @"Video đã tải & tài liệu": @"Downloads & documents",
+        @"Dữ liệu khác": @"Other data",
+        @"Dọn dữ liệu quan trọng?": @"Clean important data?",
+        @"app mở lại ở màn hình đầu": @"app reopens at the first screen",
+        @"ảnh, dữ liệu xem trước sẽ tải lại khi cần": @"images and previews reload when needed",
+        @"Bộ nhớ đệm": @"Cache",
         @"\n[Layout thanh dưới đã gặp] %@\n": @"\n[Bottom bar layouts seen] %@\n",
         @"\n[Chân trình phát lúc toàn màn hình]\n%@": @"\n[Player bottom while fullscreen]\n%@",
         @"\n[Vùng vuốt chân trình phát]\n%@": @"\n[Player bottom swipe area]\n%@",
