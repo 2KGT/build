@@ -1,0 +1,95 @@
+# Thay đổi dump · YouTubeHeader
+
+- Phiên bản app: **21.46.3 → 21.49.5**
+- Class: **+615** mới · **−2566** mất
+- Selector (trong class còn tồn tại): **+4947** · **−1809**
+- Dự án có hook dùng dump này: `AutoAC`, `Liquid`
+
+## 🪝 Hook của bạn
+- ✅ 24 khớp · ⚠️ 0 có vấn đề · ℹ️ 28 chưa kiểm chứng được
+- Không có hook nào hỏng.
+
+## Class mất (tối đa 40)
+- `ADSAPIAction`
+- `ADSAPIActionParameters`
+- `ADSAPIActionResponse`
+- `ADSAPIBoolList`
+- `ADSAPIBytesList`
+- `ADSAPICommand`
+- `ADSAPICommandResponse`
+- `ADSAPICommandResponse_OperationResponse`
+- `ADSAPICommand_Experiment`
+- `ADSAPICommand_Operation`
+- `ADSAPIDoubleList`
+- `ADSAPIEngageRootIds`
+- `ADSAPIEngageRootIds_ContentEnrichmentContent`
+- `ADSAPIEngageRootIds_ContentEnrichmentContentRootIds`
+- `ADSAPIEngageRootIds_SalesCrmComparisonGroup`
+- `ADSAPIEngageRootIds_SalesCrmTerritoryTreeIdQuarterNodesId`
+- `ADSAPIEngageRootIds_SupportCasesCaseKey`
+- `ADSAPIEngageRootIds_SupportCasesCaseRootIds`
+- `ADSAPIEngageRootIds_SupportCasesCaseTargets`
+- `ADSAPIError`
+- `ADSAPIErrorDetails`
+- `ADSAPIExecuteRequest`
+- `ADSAPIExecuteResponse`
+- `ADSAPIFieldMutate`
+- `ADSAPIFieldValue`
+- `ADSAPIFloatList`
+- `ADSAPIForeignCustomerId`
+- `ADSAPIGet`
+- `ADSAPIGetResponse`
+- `ADSAPIGetResponse_AxisData`
+- `ADSAPIGetResponse_ColumnHeader`
+- `ADSAPIGetResponse_ColumnHeader_FullType`
+- `ADSAPIGetResponse_FactorizedAxisRow`
+- `ADSAPIGetResponse_Row`
+- `ADSAPIInt64List`
+- `ADSAPIMultiPartyAuthPayload`
+- `ADSAPIMutate`
+- `ADSAPIMutateParameters`
+- `ADSAPIMutateResponse`
+- `ADSAPIPublisherRootIds`
+
+## Class mới (tối đa 40)
+- `ASMPaymentsBridgeImpl`
+- `ASMPaymentsWidgetLaunchResult`
+- `ELMNAccessibleTextView`
+- `ELMNDecodedLottieAnimation`
+- `ELMNLottieAnimationView`
+- `ELMViewDataDeferralStateContainer`
+- `EXPSwitcherPromptDecision`
+- `GALUniversalConsentFlowController`
+- `GALUniversalConsentFlowParams`
+- `GALUniversalConsentViewController`
+- `GENParadeNativeViewControllerFactoryImpl`
+- `GFMGetFamilyCcStateRequest`
+- `GFMGetFamilyCcStateResponse`
+- `GIDLOGASOctarineBootstrappingReauth`
+- `GIKEXTAgenticPasswordSharingEvent`
+- `GIKEXTAgenticPasswordSharingEvent_AgenticPasswordSharingEventOutcome`
+- `GIKExperimentDebugState`
+- `GIKFeatureNames`
+- `GIKFeatureStatus`
+- `GIKOnDeviceExperimentRegistrationCount`
+- `GIKOnDeviceExperimentRegistrationLatency`
+- `GIKOnDeviceExperimentRegistrationWaitCount`
+- `GNPLiveActivityLoggingData`
+- `GRWAppInstallSignalInfo`
+- `GWA2ActionSheetLayoutObserverView`
+- `GWA2BidiFormattingCharacters`
+- `GWA2GridAutoPlacement`
+- `GWA2GridItemPlacement`
+- `GWA2ImageQualityData`
+- `GWA2MessageComposeViewControllerComposer`
+- `GWA2RainbowButton`
+- `GWA2RecaptchaData`
+- `GWA2ScrollingNodePropertiesAccessor`
+- `GWA2SnackbarMessage`
+- `GWA2SnackbarMessageView`
+- `GWA2UpdatePageClientCallbackData`
+- `GWAAttributedLabelSentenceElement`
+- `GWAChipCancelAccessibilityElement`
+- `GWACreditCardTextRecognizerResult`
+- `GWALegacyCardRecognizerAdapter`
+
