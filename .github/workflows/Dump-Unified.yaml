@@ -1,5 +1,5 @@
 # version: 2.2.2 | 2026-11-06 | không tự gọi Hook-Fix khi dump MỘT PHẦN (có điền 'chỉ lấy class') vì dễ tạo 'class mất' giả; còn lại giữ nguyên
-name: Vạn Dump Unified
+name: Decrypt Dump Unified
 
 # ┌─ BẢNG CẤU HÌNH (thứ tự hiển thị trên GitHub) ──────────────────────────────
 # │ 1. NGUỒN      : ipa_url
