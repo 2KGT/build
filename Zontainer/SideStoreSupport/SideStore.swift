@@ -1,0 +1,212 @@
+//
+//  SideStore.swift
+//  SideStoreSupport
+//
+//  Created by s s on 2025/7/20.
+//
+
+import Foundation
+import AppIntents
+import UserNotifications
+
+@available(iOS 17.0, *)
+func performIntentRefresh(identifier: String, mangledTypeName: String, intentProgress: Progress) async throws {
+    intentProgress.totalUnitCount = 100
+    if UserDefaults.isSideStore() {
+        try await SideStoreIntentCaller.shared.callRefreshIntent(mangledTypeName: mangledTypeName)
+    } else {
+        RefreshHandler.shared.progress = intentProgress
+        try await RefreshHandler.shared.startRefresh(identifier: identifier, mangledName: mangledTypeName)
+    }
+}
+
+@available(iOS 17.0, *)
+public struct RefreshAllAppsWidgetIntent: AppIntent, ProgressReportingIntent
+{
+    public static var title: LocalizedStringResource { "Refresh Apps via Widget" }
+    public static var isDiscoverable: Bool { false } // Don't show in Shortcuts or Spotlight.
+    
+    public init() {}
+    
+    public func perform() async throws -> some IntentResult
+    {
+        try await performIntentRefresh(identifier: "RefreshAllAppsWidgetIntent", mangledTypeName: "9SideStore26RefreshAllAppsWidgetIntentV", intentProgress: progress)
+        return .result()
+    }
+}
+
+@available(iOS 17.0, *)
+public struct RefreshAllAppsIntent: AppIntent, CustomIntentMigratedAppIntent, PredictableIntent, ProgressReportingIntent, ForegroundContinuableIntent
+{
+    public static let intentClassName = "RefreshAllIntent"
+    
+    public static var title: LocalizedStringResource = "全部刷新"
+    public static var description = IntentDescription("刷新你侧载的 App，防止它们过期。")
+    
+    public init() {}
+    
+    public static var parameterSummary: some ParameterSummary {
+        Summary("全部刷新")
+    }
+    
+    public static var predictionConfiguration: some IntentPredictionConfiguration {
+        IntentPrediction {
+            DisplayRepresentation(
+                title: "全部刷新",
+                subtitle: ""
+            )
+        }
+    }
+    
+    public func perform() async throws -> some IntentResult & ProvidesDialog
+    {
+        try await performIntentRefresh(identifier: "RefreshAllIntent", mangledTypeName: "9SideStore20RefreshAllAppsIntentV", intentProgress: progress)
+        return .result(dialog: "全部 App 已刷新。")
+    }
+    
+}
+
+
+class RefreshHandler: NSObject, RefreshServer {
+    var c: UnsafeContinuation<(), any Error>? = nil
+    var launchContinuation: UnsafeContinuation<(), any Error>? = nil
+    var progress: Progress? = nil
+    var listener: NSXPCListener? = nil
+    var sideStorePid: Int32 = 0
+    var client: RefreshClient? = nil
+    var ext: NSExtension? = nil
+    
+    static var shared = RefreshHandler()
+    
+    func startRefresh(identifier: String, mangledName: String) async throws {
+        if sideStorePid <= 0 || getpgid(sideStorePid) <= 0, let c {
+            c.resume(throwing: NSError(domain: "SideStore", code: 1, userInfo: [NSLocalizedDescriptionKey: "内置 SideStore 意外退出"]))
+            self.c = nil
+        }
+        
+        if c != nil {
+            throw NSError(domain: "SideStore", code: 1, userInfo: [NSLocalizedDescriptionKey: "已有刷新任务正在进行。"])
+        }
+        
+        if listener == nil {
+            guard let listener = startAnonymousListener(self) else {
+                return
+            }
+            self.listener = listener
+        }
+        guard let listener = self.listener else {
+            return
+        }
+
+        // launch SideStore if it's not running
+        if (sideStorePid <= 0 || getpgid(sideStorePid) <= 0) && launchContinuation == nil {
+            let lcHome = String(cString:getenv("LC_HOME_PATH"))
+            let sideStoreHomeURL = URL(fileURLWithPath: lcHome).appendingPathComponent("Documents/SideStore")
+            // L8：bookmarkForURL 建书签失败返 nil（目录不存在时必失败；
+            // 全仓没有任何地方创建 Documents/SideStore，只有客端
+            // SideStore 首次启动才会建）。从未打开过内置 SideStore 就
+            // 点“全部刷新”时旧代码在这里强解包直接崩。改抛错走正常
+            // 失败路（成功路径一字未动）。
+            guard let bookmarkData = bookmarkForURL(sideStoreHomeURL) else {
+                throw NSError(domain: "SideStore", code: 1, userInfo: [NSLocalizedDescriptionKey: "找不到 SideStore 的数据容器。请先打开一次 SideStore，再重试。"])
+            }
+
+            // start LiveProcess
+            let extensionItem = NSExtensionItem()
+            extensionItem.userInfo = [
+                "selected": "builtinSideStore",
+                "bookmarks": [bookmarkData],
+                "endpoint": listener.endpoint
+            ]
+
+            guard let liveProcessURL = UserDefaults.lcMainBundle().builtInPlugInsURL?.appendingPathComponent("LiveProcess.appex"),
+                  let liveProcessBundle = Bundle(url: liveProcessURL)
+            else {
+                NSLog("Unable to locate LiveProcess bundle")
+                throw NSError(domain: "SideStore", code: 1, userInfo: [NSLocalizedDescriptionKey: "找不到 LiveProcess 组件。要使用「全部刷新」快捷指令，请重新安装带 LiveProcess 的 LiveContainer+SideStore。用 SideStore 安装时请选择 \"Keep App Extensions (Use Main Profile)\"；用 PlumeImpactor 安装时请选择 \"Only Register Main Bundle\"；用其他侧载工具时请选择保留全部扩展，也就是不要移除任何扩展。"])
+            }
+            
+            var ext : NSExtension?
+            do {
+                ext = try NSExtension(identifier: liveProcessBundle.bundleIdentifier)
+            } catch {
+                NSLog("Failed to start extension \(error)")
+                throw NSError(domain: "SideStore", code: 1, userInfo: [NSLocalizedDescriptionKey: "启动扩展失败：\(error)。要使用「全部刷新」快捷指令，请重新安装带 LiveProcess 的 LiveContainer+SideStore。用 SideStore 安装时请选择 \"Keep App Extensions (Use Main Profile)\"；用 Impactor 安装时请选择 \"Only Register Main Bundle\"；用其他侧载工具时请选择保留全部扩展，也就是不要移除任何扩展。"])
+            }
+            guard let ext else {
+                return
+            }
+            self.ext = ext
+            
+            ext.setRequestInterruptionBlock { uuid in
+                self.c?.resume(throwing: NSError(domain: "SideStore", code: 1, userInfo: [NSLocalizedDescriptionKey: "内置 SideStore 意外退出"]))
+                self.c = nil
+                self.sideStorePid = 0
+                // 3.8.525（L52）：启动等待中被打断时 launchContinuation 也要恢复——
+                // 原来只清掉不恢复，300 秒超时读的又是 self.launchContinuation
+                //（已是 nil，不动作），启动那路的 withUnsafeThrowingContinuation
+                // 就永远等不到恢复，快捷指令/小组件一直转圈。finishedLaunching
+                // 与超时都先恢复再置 nil，同一路只认一次，与上面 c 同款写法。
+                self.launchContinuation?.resume(throwing: NSError(domain: "SideStore", code: 1, userInfo: [NSLocalizedDescriptionKey: "内置 SideStore 意外退出"]))
+                self.launchContinuation = nil
+            }
+            
+            let uuid = await ext.beginRequest(withInputItems: [extensionItem])
+            sideStorePid = ext.pid(forRequestIdentifier: uuid)
+            
+            try await withUnsafeThrowingContinuation { c in
+                self.launchContinuation = c
+                DispatchQueue.main.asyncAfter(deadline: .now() + 300) {
+                    if let c = self.launchContinuation {
+                        c.resume(throwing: NSError(domain: "SideStore", code: 1, userInfo: [NSLocalizedDescriptionKey: "内置 SideStore 未能在合理时间内启动"]))
+                        self.launchContinuation = nil
+                        ext._kill(9)
+                    }
+                }
+            }
+        }
+        self.client?.refreshAllApps(withIdentifier: identifier, mangledTypeName: mangledName)
+        
+        try await withUnsafeThrowingContinuation { c in
+            self.c = c
+        }
+        
+    }
+    
+    func updateProgress(_ value: Double) {
+        progress?.completedUnitCount = Int64(value*100)
+    }
+    
+    func finish(_ error: String?) {
+        if let error {
+            c?.resume(throwing: NSError(domain: "SideStore", code: 1, userInfo: [NSLocalizedDescriptionKey: error]))
+            c = nil
+        } else {
+            c?.resume()
+            c = nil
+        }
+    }
+    
+    func onConnection(_ connection: NSXPCConnection!) {
+        connection.remoteObjectInterface = NSXPCInterface(with: RefreshClient.self)
+        client = connection.remoteObjectProxy as? RefreshClient
+    }
+    
+    func finishedLaunching() {
+        launchContinuation?.resume()
+        launchContinuation = nil
+    }
+
+    func add(_ request: UNNotificationRequest) {
+        UNUserNotificationCenter.current().add(request) { error in
+            if let error {
+                NSLog("Failed to add SideStore notification: \(error)")
+            }
+        }
+    }
+
+    func removePendingNotificationRequests(withIdentifiers identifiers: [String]) {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: identifiers)
+    }
+    
+}
