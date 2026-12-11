@@ -1,5 +1,5 @@
 # version: 2.0.0 | 2026-11-06 | không cần chọn thư mục: tự quét mọi dump có dự án dùng (một PR cho mỗi dump); chạy tay mặc định chỉ xem; tên dump sai được báo kèm danh sách hợp lệ
-name: Sửa Hook (PR)
+name: Fix Hook (PR)
 
 # ┌─ Tự động là chính, chạy tay chỉ là đường lùi ─────────────────────────────────
 # │ Ai gọi Hook-Fix?
