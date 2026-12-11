@@ -23,7 +23,7 @@
 #import "BuildInfo.h"
 #endif
 #ifndef TWEAK_BUILD_VERSION
-#define TWEAK_BUILD_VERSION @"2.1.166"
+#define TWEAK_BUILD_VERSION @"2.1.167"
 #endif
 #ifndef TWEAK_UPSTREAM_COUNT
 #define TWEAK_UPSTREAM_COUNT 0
@@ -16177,7 +16177,7 @@ static void AutoACUpdateClock(UIView *bar) {
     CGFloat x = known ? CGRectGetMinX(tf) : CGRectGetMaxX(tf) + 8;
     CGFloat limit = CGRectGetWidth(parent.bounds) * 0.62;   // không lấn sang cụm nút bên phải; gặp nút chương cùng hàng thì dừng trước nó
     for (UIView *sib in parent.subviews) {
-        if (sib == lab || sib == ts || sib.hidden || sib.alpha < 0.01 || CGRectGetHeight(sib.frame) < 4) continue;
+        if (sib == lab || sib == ts || sib.hidden || sib.alpha < 0.01 || CGRectGetHeight(sib.frame) < 4 || CGRectGetWidth(sib.frame) < 50) continue;   // chỉ tên chương (rộng) mới chặn; nút mũi tên nhỏ sát giờ thì bỏ qua
         CGRect r = sib.frame;
         if (fabs(CGRectGetMidY(r) - CGRectGetMidY(tf)) > CGRectGetHeight(tf) * 0.7) continue;
         if (CGRectGetMinX(r) > CGRectGetMinX(tf) + 20 && CGRectGetMinX(r) - 6 < limit) limit = CGRectGetMinX(r) - 6;
