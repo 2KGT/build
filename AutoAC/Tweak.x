@@ -23,7 +23,7 @@
 #import "BuildInfo.h"
 #endif
 #ifndef TWEAK_BUILD_VERSION
-#define TWEAK_BUILD_VERSION @"2.1.168"
+#define TWEAK_BUILD_VERSION @"2.1.169"
 #endif
 #ifndef TWEAK_UPSTREAM_COUNT
 #define TWEAK_UPSTREAM_COUNT 0
@@ -6619,6 +6619,7 @@ static void ACGWatchWindowStyle(UIWindow *window) {
     objc_setAssociatedObject(window, ACGWindowStyleWatchKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (@available(iOS 17.0, *)) {
         [window registerForTraitChanges:@[UITraitUserInterfaceStyle.class] withHandler:^(__kindof id<UITraitEnvironment> env, UITraitCollection *previous) {
+            if (UIApplication.sharedApplication.applicationState == UIApplicationStateBackground) return;   // hệ thống đổi sáng/tối tạm thời để chụp ảnh chuyển app: không cần làm mới
             AutoACEvent(AutoACT(@"đổi giao diện sáng/tối → làm mới thanh tab"));
             ACGRefreshPivotBarBackground();
             for (NSNumber *delay in @[@0.15, @0.5]) {   // YouTube đổi màu ô gốc chậm hơn một nhịp
@@ -10414,10 +10415,13 @@ static UIView *AutoACCleanRow(NSString *tag, NSString *name, NSString *sizeText,
     UIStackView *top = [[UIStackView alloc] initWithArrangedSubviews:@[n, chip, spacer, sz]];
     top.axis = UILayoutConstraintAxisHorizontal; top.alignment = UIStackViewAlignmentCenter; top.spacing = 7;
     UIView *bar = AutoACChartMakeBar(@[@(MAX(0.012, MIN(1.0, fraction)))], @[color], 1.0, 4);
-    UILabel *fx = AutoACLabel(effect, 10.5, UIFontWeightRegular, UIColor.secondaryLabelColor);
-    fx.numberOfLines = 0;
-    UIStackView *col = [[UIStackView alloc] initWithArrangedSubviews:@[top, bar, fx]];
-    col.axis = UILayoutConstraintAxisVertical; col.spacing = 5;
+    UIStackView *col = [[UIStackView alloc] initWithArrangedSubviews:@[top, bar]];
+    if (level == 1 || level == 2) {   // chỉ mục quan trọng / rủi ro cao mới hiện thêm dòng hậu quả, để bảng gọn
+        UILabel *fx = AutoACLabel(effect, 10, UIFontWeightRegular, UIColor.secondaryLabelColor);
+        fx.numberOfLines = 0;
+        [col addArrangedSubview:fx];
+    }
+    col.axis = UILayoutConstraintAxisVertical; col.spacing = 4;
     UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[check, col]];
     row.axis = UILayoutConstraintAxisHorizontal; row.alignment = UIStackViewAlignmentTop; row.spacing = 10;
     row.translatesAutoresizingMaskIntoConstraints = NO;
@@ -10426,7 +10430,7 @@ static UIView *AutoACCleanRow(NSString *tag, NSString *name, NSString *sizeText,
     hit.translatesAutoresizingMaskIntoConstraints = NO;
     [hit addSubview:row];
     [NSLayoutConstraint activateConstraints:@[
-        [row.topAnchor constraintEqualToAnchor:hit.topAnchor constant:6], [row.bottomAnchor constraintEqualToAnchor:hit.bottomAnchor constant:-6],
+        [row.topAnchor constraintEqualToAnchor:hit.topAnchor constant:4], [row.bottomAnchor constraintEqualToAnchor:hit.bottomAnchor constant:-4],
         [row.leadingAnchor constraintEqualToAnchor:hit.leadingAnchor constant:4], [row.trailingAnchor constraintEqualToAnchor:hit.trailingAnchor constant:-4]]];
     hit.layer.cornerRadius = 12;
     AutoACAddHighlight(hit);
@@ -10482,7 +10486,7 @@ static void AutoACPresentStoragePanel(void) {
     [holder addSubview:scroll];
     UIStackView *stack = [[UIStackView alloc] init];
     stack.axis = UILayoutConstraintAxisVertical;
-    stack.spacing = 8;
+    stack.spacing = 7;
     stack.layoutMarginsRelativeArrangement = YES;
     stack.layoutMargins = UIEdgeInsetsMake(2, 14, 8, 14);
     stack.translatesAutoresizingMaskIntoConstraints = NO;
@@ -10586,7 +10590,7 @@ static void AutoACPresentStoragePanel(void) {
         bigTotal.adjustsFontSizeToFitWidth = YES; bigTotal.minimumScaleFactor = 0.6;
         UIStackView *heroText = [[UIStackView alloc] initWithArrangedSubviews:@[AutoACEyebrow(AutoACT(@"Dữ liệu trên máy").uppercaseString), bigTotal, totalCaption]];
         heroText.axis = UILayoutConstraintAxisVertical; heroText.spacing = 6;
-        AutoACDonutView *donut = AutoACMakeDonut(segV, segC, dataTotal, 118, 11, AutoACFormatBytes(AutoACSelectedBytes()), AutoACT(@"sẽ dọn"));
+        AutoACDonutView *donut = AutoACMakeDonut(segV, segC, dataTotal, 100, 9, AutoACFormatBytes(AutoACSelectedBytes()), AutoACT(@"sẽ dọn"));
         [donut setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
         UIStackView *hero = [[UIStackView alloc] initWithArrangedSubviews:@[heroText, donut]];
         hero.axis = UILayoutConstraintAxisHorizontal; hero.alignment = UIStackViewAlignmentCenter; hero.spacing = 12;
@@ -10619,14 +10623,12 @@ static void AutoACPresentStoragePanel(void) {
         };
         NSMutableArray<UIView *> *rowsUI = [NSMutableArray array];
         for (NSArray *r in dataRows) {
+            if ([r[1] unsignedLongLongValue] < 1024 && ![r[0] isEqualToString:@"other"]) continue;   // mục trống thì ẩn cho gọn
             NSString *n, *note; UIColor *c;
             AutoACStorageStyle(r[0], &n, &note, &c);
             double v = [r[1] doubleValue];
             [rowsUI addObject:AutoACCleanRow(r[0], n, AutoACFormatBytes([r[1] unsignedLongLongValue]), [NSString stringWithFormat:@"%.0f%%", dataTotal > 0 ? v / dataTotal * 100.0 : 0], c, maxRow > 0 ? v / maxRow : 0, refreshSel)];
         }
-        UILabel *keep = AutoACLabel(AutoACT(@"Chạm vào từng dòng để tích chọn mục cần dọn. Mục xanh dọn an toàn; mục cam và đỏ có thể mất dữ liệu nên mặc định không chọn."), 10.5, UIFontWeightRegular, UIColor.secondaryLabelColor);
-        keep.numberOfLines = 0;
-        [rowsUI addObject:keep];
         [stack addArrangedSubview:AutoACChartCard(AutoACT(@"Danh mục dọn dẹp"), rowsUI)];
 
 
@@ -10647,11 +10649,24 @@ static void AutoACPresentStoragePanel(void) {
             [topRows addObject:@[sizeText, path, @(bytes)]];
         }
         NSUInteger shown = 0;
-        for (NSArray *r in topRows) {
-            if (shown++ >= 8) break;
-            [top addObject:AutoACChartRow(r[1], nil, r[0], UIColor.systemIndigoColor, maxTop > 0 ? [r[2] doubleValue] / maxTop : 0)];
+        for (NSArray *r in topRows) {   // tối đa 4 dòng, mỗi dòng một hàng: đường dẫn rút gọn · dung lượng
+            if (shown++ >= 4) break;
+            NSString *path = r[1];
+            path = [path stringByReplacingOccurrencesOfString:@"Library/Application Support/" withString:@"AppSupport/"];
+            path = [path stringByReplacingOccurrencesOfString:@"Library/" withString:@""];
+            UILabel *pl = AutoACLabel(path, 11, UIFontWeightRegular, UIColor.secondaryLabelColor);
+            pl.font = [UIFont monospacedSystemFontOfSize:10.5 weight:UIFontWeightRegular];
+            pl.lineBreakMode = NSLineBreakByTruncatingMiddle;
+            [pl setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+            UILabel *vl = AutoACLabel(r[0], 11, UIFontWeightBold, UIColor.labelColor);
+            vl.font = [UIFont monospacedDigitSystemFontOfSize:11 weight:UIFontWeightBold];
+            [vl setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+            [vl setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+            UIStackView *line = [[UIStackView alloc] initWithArrangedSubviews:@[pl, vl]];
+            line.axis = UILayoutConstraintAxisHorizontal; line.spacing = 8;
+            [top addObject:line];
         }
-        if (top.count == 0) [top addObject:AutoACLabel(AutoACT(@"Không có mục nào từ 20 MB trở lên."), 12, UIFontWeightRegular, UIColor.secondaryLabelColor)];
+        if (top.count == 0) [top addObject:AutoACLabel(AutoACT(@"Không có mục nào từ 20 MB trở lên."), 11, UIFontWeightRegular, UIColor.secondaryLabelColor)];
         [stack addArrangedSubview:AutoACChartCard(AutoACT(@"Mục lớn nhất (từ 20 MB)"), top)];
     };
     __weak void (^weakFill)(void) = fill;   // nút không giữ khối fill (tránh vòng giữ); khung giữ nó qua nút "Tính lại"
@@ -11374,7 +11389,7 @@ static NSString *AutoACDiagFindings(NSArray<NSString *> *events) {
     else if (!ACGSelectedPivotItem(bar)) [warn addObject:AutoACT(@"Không thấy ô tab đang chọn: màu icon / viên kính có thể lệch")];
     if ([kPrefs boolForKey:ACGMinimizeKey] && !gACGNotifyHooked) [warn addObject:AutoACT(@"Hook cuộn _notifyDidScroll chưa gắn: dock tự ẩn khi cuộn có thể không chạy")];
     if ([kPrefs boolForKey:ACGMinimizeKey] && gACGScrollSetCount > 200 && gACGFeedCount == 0) [warn addObject:AutoACT(@"Có cuộn nhưng chưa nhận khung danh sách nào: dock tự ẩn khi cuộn sẽ không kích hoạt")];
-    if (gACGScrollSetCount > 3000) [info addObject:[NSString stringWithFormat:AutoACT(@"Hook cuộn đã chạy %ld lần: bình thường với phiên dài, nhưng nếu máy giật khi cuộn hãy báo lại"), (long)gACGScrollSetCount]];
+    if (gACGScrollSetCount > 20000) [info addObject:[NSString stringWithFormat:AutoACT(@"Hook cuộn đã chạy %ld lần: bình thường với phiên dài, nhưng nếu máy giật khi cuộn hãy báo lại"), (long)gACGScrollSetCount]];
 
     // ── Lọc danh sách ──
     BOOL anyFilter = [kPrefs boolForKey:kHideShortsShelfKey] || [kPrefs boolForKey:kHideGamesKey] || [kPrefs boolForKey:kHideAIKey] || [kPrefs boolForKey:kHideLiveKey] || [kPrefs boolForKey:kHideCommunityKey] || [kPrefs boolForKey:kHideMixesKey];
@@ -16199,14 +16214,23 @@ static const void *kAutoACClockHidTsKey = &kAutoACClockHidTsKey;   // đánh d�
 static void AutoACUpdateClock(UIView *bar) {
     UIView *peek = AutoACGetter(bar, @"peekableView");
     if (![peek isKindOfClass:UIView.class] || !peek.window) return;
-    UIView *ts = nil;
-    NSMutableArray<UIView *> *queue = [NSMutableArray arrayWithObject:peek];
-    NSUInteger visited = 0;
-    while (queue.count && visited++ < 120 && !ts) {
-        UIView *v = queue.firstObject; [queue removeObjectAtIndex:0];
-        for (UIView *sub in v.subviews) {
-            if ([NSStringFromClass(sub.class) containsString:@"WatchTimestamp"]) { ts = sub; break; }
-            [queue addObject:sub];
+    static const void *kTsCacheKey = &kTsCacheKey;   // nhớ khung giờ gốc (tham chiếu yếu) để mỗi giây không phải duyệt lại cây view
+    NSHashTable<UIView *> *cache = objc_getAssociatedObject(bar, kTsCacheKey);
+    UIView *ts = cache.anyObject;
+    if (ts && !([ts isDescendantOfView:peek] && ts.window == peek.window)) ts = nil;
+    if (!ts) {
+        NSMutableArray<UIView *> *queue = [NSMutableArray arrayWithObject:peek];
+        NSUInteger visited = 0;
+        while (queue.count && visited++ < 120 && !ts) {
+            UIView *v = queue.firstObject; [queue removeObjectAtIndex:0];
+            for (UIView *sub in v.subviews) {
+                if ([NSStringFromClass(sub.class) containsString:@"WatchTimestamp"]) { ts = sub; break; }
+                [queue addObject:sub];
+            }
+        }
+        if (ts) {
+            if (!cache) { cache = [NSHashTable weakObjectsHashTable]; objc_setAssociatedObject(bar, kTsCacheKey, cache, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+            [cache removeAllObjects]; [cache addObject:ts];
         }
     }
     UIView *parent = ts.superview;
@@ -16241,7 +16265,7 @@ static void AutoACUpdateClock(UIView *bar) {
     pill.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.18].CGColor;
     static NSDateFormatter *fmt;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ fmt = [[NSDateFormatter alloc] init]; fmt.dateFormat = @"HH:mm"; });
+    dispatch_once(&once, ^{ fmt = [[NSDateFormatter alloc] init]; fmt.dateFormat = @"HH:mm:ss"; });
     id player = gPlayerVC;
     double dur = AutoACPlayerDouble(player, @[@"currentVideoTotalMediaTime", @"currentVideoTotalTime", @"currentVideoDuration", @"totalMediaTime"]);
     double cur = AutoACPlayerDouble(player, @[@"currentVideoMediaTime", @"currentVideoTime"]);
@@ -16264,7 +16288,7 @@ static void AutoACUpdateClock(UIView *bar) {
         return [[NSAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: font, NSForegroundColorAttributeName: c}];
     };
     UIColor *white = UIColor.whiteColor, *dim = [UIColor colorWithWhite:1 alpha:0.6];
-    UIColor *yellow = [UIColor colorWithRed:1.0 green:0.84 blue:0.04 alpha:1], *green = [UIColor colorWithRed:0.19 green:0.82 blue:0.35 alpha:1];
+    UIColor *yellow = [UIColor colorWithRed:0.25 green:0.68 blue:1.0 alpha:1], *green = [UIColor colorWithRed:1.0 green:0.27 blue:0.23 alpha:1];   // giờ thực xanh dương, giờ kết thúc đỏ
     NSAttributedString *(^build)(BOOL) = ^NSAttributedString *(BOOL withClock) {
         NSMutableAttributedString *as = [[NSMutableAttributedString alloc] init];
         if (known) {
@@ -16330,8 +16354,11 @@ static void AutoACUpdateClock(UIView *bar) {
                 CGRect cur = [pk convertRect:pk.bounds toView:pk.window];
                 // chữ ký: khung vùng vuốt + số view con hiển thị của YTWatchView (thẻ / bảng trượt lên lúc vuốt làm số này đổi)
                 NSMutableString *sig = [NSStringFromCGRect(cur) mutableCopy];
+                BOOL rotating = NO;
                 for (UIView *v = bar; v; v = v.superview) {
                     if ([NSStringFromClass(v.class) isEqualToString:@"YTWatchView"]) {
+                        CGSize ws = pk.window.bounds.size;
+                        rotating = (CGRectGetWidth(v.bounds) > CGRectGetHeight(v.bounds)) != (ws.width > ws.height);   // khung YouTube và cửa sổ lệch hướng = đang xoay
                         NSUInteger vis = 0; for (UIView *c in v.subviews) if (!c.hidden && c.alpha > 0.01) vis++;
                         [sig appendFormat:@"|%lu/%lu", (unsigned long)vis, (unsigned long)v.subviews.count];
                         break;
@@ -16340,7 +16367,7 @@ static void AutoACUpdateClock(UIView *bar) {
                 if (![sig isEqualToString:self.lastSig]) {
                     BOOL first = self.lastSig == nil;
                     self.lastSig = sig;
-                    if (!first && CGRectGetWidth(cur) >= CGRectGetHeight(cur)) { gSnapMotion = YES; AutoACSnapFullscreen(bar, pk, 3); }   // bỏ qua lúc đang xoay màn hình (vùng vuốt bị xoay dọc)
+                    if (!first && !rotating && CGRectGetWidth(cur) >= CGRectGetHeight(cur)) { gSnapMotion = YES; AutoACSnapFullscreen(bar, pk, 3); }   // bỏ qua lúc đang xoay màn hình (vùng vuốt bị xoay dọc)
                 }
             }
         }
