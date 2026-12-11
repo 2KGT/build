@@ -1,8 +1,8 @@
-# version: 3.1.0 | 2026-11-06 | ô Bộ tweak liệt kê thẳng dự án của bạn (tự thành repo:Tên), bỏ YTLite của tác giả; gói preset:video/ui/khac; tweak bên thứ ba lỗi thì bỏ qua (strict=1 để dừng) | cần package_engine.py >= 2.2.0
+# version: 3.2.0 | 2026-12-11 | Workflow hai chế độ: đóng gói tweak/IPA hiện có và build Xcode project thành IPA bằng macOS runner
 name: Build Multi & Ký IPA
 
 # Tên mỗi lần chạy hiện rõ trong danh sách Actions (đỡ phải mở từng cái)
-run-name: ${{ inputs.preset }} → ${{ inputs.output }} · ${{ inputs.sign }}
+run-name: ${{ inputs.operation }} · ${{ inputs.operation == 'Build Xcode thành IPA' && inputs.xcode_project || inputs.preset }} → ${{ inputs.output }}
 
 # ┌─ CÁCH ĐIỀN FORM: đi từ 1 xuống 5, bước 6 và hai nút cuối có thể bỏ qua ──────
 # │ 1 Bộ tweak      một dự án của bạn (AutoAC, YouMod...) · YouMod đầy đủ · Chỉ ký lại IPA · Tự chọn
@@ -31,6 +31,12 @@ run-name: ${{ inputs.preset }} → ${{ inputs.output }} · ${{ inputs.sign }}
 on:
   workflow_dispatch:
     inputs:
+      operation:
+        description: '0️⃣ Chức năng'
+        type: choice
+        default: 'Đóng gói tweak / IPA'
+        options: [ 'Đóng gói tweak / IPA', 'Build Xcode thành IPA' ]
+
       preset:
         description: '1️⃣ Bộ tweak'
         type: choice
@@ -67,6 +73,19 @@ on:
         description: '🔍 Chỉ xem kế hoạch'
         type: boolean
         default: false
+      xcode_project:
+        description: 'Xcode · Dự án/thư mục (mặc định: tự tìm)'
+        required: false
+        type: string
+      xcode_scheme:
+        description: 'Xcode · Scheme (mặc định: tự tìm)'
+        required: false
+        type: string
+      xcode_sign:
+        description: 'Xcode · Ký IPA'
+        type: choice
+        default: 'Chưa ký'
+        options: [ 'Chưa ký', 'Ký giả (ldid)' ]
 
 concurrency:
   group: package-${{ github.ref }}
@@ -74,10 +93,141 @@ concurrency:
 
 jobs:
   # ════════════════════════════════════════════════════════════════
+  # JOB XCODE — BUILD DỰ ÁN THÀNH IPA
+  # ════════════════════════════════════════════════════════════════
+  xcode:
+    name: 🍎 Xcode build IPA
+    if: inputs.operation == 'Build Xcode thành IPA'
+    runs-on: macos-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read
+    env:
+      XCODE_PROJECT: ${{ inputs.xcode_project }}
+      XCODE_SCHEME: ${{ inputs.xcode_scheme }}
+      XCODE_SIGN: ${{ inputs.xcode_sign }}
+    steps:
+      - name: 📥 Checkout
+        uses: actions/checkout@v4
+
+      - name: 🛠️ Chọn Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: 🏗️ Tìm project và archive
+        id: build
+        run: |
+          set -euo pipefail
+
+          project_root="$GITHUB_WORKSPACE"
+          if [ -n "$XCODE_PROJECT" ]; then
+            if [ -d "$XCODE_PROJECT" ]; then
+              project_root="$GITHUB_WORKSPACE/$XCODE_PROJECT"
+            elif [ -f "$XCODE_PROJECT" ] || [[ "$XCODE_PROJECT" == *.xcodeproj ]] || [[ "$XCODE_PROJECT" == *.xcworkspace ]]; then
+              project_root="$GITHUB_WORKSPACE"
+            else
+              project_root="$(dirname "$GITHUB_WORKSPACE/$XCODE_PROJECT")"
+            fi
+          fi
+
+          cd "$project_root"
+          workspace="$(find . -type d -name '*.xcworkspace' -not -path '*/project.xcworkspace/*' | sort | head -1)"
+          project="$(find . -type d -name '*.xcodeproj' | sort | head -1)"
+
+          if [ -n "$XCODE_PROJECT" ]; then
+            case "$XCODE_PROJECT" in
+              *.xcworkspace) workspace="$XCODE_PROJECT" ; project="" ;;
+              *.xcodeproj) project="$XCODE_PROJECT" ; workspace="" ;;
+            esac
+          fi
+
+          if [ -n "$workspace" ]; then
+            container=(-workspace "${workspace#./}")
+            filetype="workspace"
+          elif [ -n "$project" ]; then
+            container=(-project "${project#./}")
+            filetype="project"
+          else
+            echo "::error::Không tìm thấy .xcodeproj hoặc .xcworkspace trong $project_root."
+            exit 1
+          fi
+
+          scheme="$XCODE_SCHEME"
+          if [ -z "$scheme" ]; then
+            scheme="$(
+              xcodebuild -"${filetype}" "${container[1]}" -list -json 2>/dev/null |
+              ruby -rjson -e 'j=JSON.parse(STDIN.read); puts((j.dig("workspace","schemes") || j.dig("project","schemes") || []).first.to_s)'
+            )"
+          fi
+          [ -n "$scheme" ] || { echo "::error::Không tìm thấy scheme Xcode."; exit 1; }
+
+          archive="$RUNNER_TEMP/App.xcarchive"
+          echo "Building $scheme from ${container[*]}"
+          xcodebuild -${filetype} "${container[1]}" \
+            -scheme "$scheme" \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath "$archive" \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO
+
+          app="$(
+            find "$archive/Products/Applications" -maxdepth 1 -type d -name '*.app' -print -quit
+          )"
+          [ -n "$app" ] || { echo "::error::Archive không chứa ứng dụng .app."; exit 1; }
+
+          name="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$app/Info.plist" 2>/dev/null || basename "$app" .app)"
+          name="${name:-App}"
+
+          ipa_root="$RUNNER_TEMP/ipa"
+          rm -rf "$ipa_root"
+          mkdir -p "$ipa_root/Payload"
+          cp -R "$app" "$ipa_root/Payload/"
+
+          if [ "$XCODE_SIGN" = "Ký giả (ldid)" ]; then
+            brew install ldid
+            find "$ipa_root/Payload" -type f -perm +111 -print0 |
+              while IFS= read -r -d '' macho; do ldid -S "$macho" || exit 1; done
+            find "$ipa_root/Payload" -type d -name '*.app' -o -type d -name '*.appex' |
+              while IFS= read -r bundle; do
+                executable="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$bundle/Info.plist" 2>/dev/null || true)"
+                [ -n "$executable" ] && [ -f "$bundle/$executable" ] && ldid -S "$bundle/$executable" || true
+              done
+          fi
+
+          cd "$ipa_root"
+          safe_name="$(printf '%s' "$name" | tr -cd '[:alnum:]._-')"
+          [ -n "$safe_name" ] || safe_name="App"
+          zip -qry "$GITHUB_WORKSPACE/$safe_name.ipa" Payload
+          echo "ipa=$safe_name.ipa" >> "$GITHUB_OUTPUT"
+          echo "scheme=$scheme" >> "$GITHUB_OUTPUT"
+
+      - name: 📤 Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcode-${{ steps.build.outputs.scheme }}-${{ github.run_number }}
+          path: ${{ steps.build.outputs.ipa }}
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: 🚀 Release nháp
+        if: inputs.release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: xcode-${{ github.run_number }}
+          name: ${{ steps.build.outputs.scheme }}-${{ github.run_number }}
+          files: ${{ steps.build.outputs.ipa }}
+          draft: true
+
+  # ════════════════════════════════════════════════════════════════
   # JOB 1 — PLAN (Ubuntu): kiểm tra mọi thứ TRƯỚC khi tốn phút macOS
   # ════════════════════════════════════════════════════════════════
   plan:
     name: 🗺️ Lập kế hoạch
+    if: inputs.operation == 'Đóng gói tweak / IPA'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -152,7 +302,7 @@ jobs:
   package:
     name: 🔨 Đóng gói
     needs: plan
-    if: ${{ !inputs.dry_run }}
+    if: ${{ inputs.operation == 'Đóng gói tweak / IPA' && !inputs.dry_run }}
     runs-on: macos-latest
     timeout-minutes: 90
     permissions:

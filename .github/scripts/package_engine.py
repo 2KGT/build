@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# version: 2.2.0 | 2026-11-06 | ô Bộ tweak nhận tên dự án trong repo (tự thành repo:Tên); tweak bên thứ ba lỗi build thì bỏ qua và báo (strict=1 để dừng); cảnh báo dự án chưa có trong danh sách chọn
+# version: 2.2.1 | 2026-12-11 | Sửa cảnh báo danh sách preset để nhận Package.yaml và giữ đúng tên dự án trong repo
 # .github/scripts/package_engine.py
 """
 ĐỘNG CƠ ĐÓNG GÓI – thay cho main.yml + cyan_ts.yml + ipa.yml (+ _build_tweaks.yml đã mất)
@@ -52,7 +52,7 @@ import subprocess
 import sys
 import tempfile
 
-__version__ = "2.2.0"   # workflow Package.yml kiểm tra dòng này (REQUIRES_ENGINE)
+__version__ = "2.2.1"   # workflow Package.yaml kiểm tra dòng này (REQUIRES_ENGINE)
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 CATALOG_PATH = os.environ.get("CATALOG_PATH") or os.path.join(SCRIPT_DIR, "..", "tweaks.catalog.json")
@@ -166,7 +166,7 @@ def apply_preset():
 def warn_missing_choices():
     """Nhắc khi có dự án trong repo mà chưa có trong danh sách chọn của workflow."""
     try:
-        with open(os.path.join(ROOT, ".github", "workflows", "Package.yml"), encoding="utf-8") as fh:
+        with open(os.path.join(ROOT, ".github", "workflows", "Package.yaml"), encoding="utf-8") as fh:
             text = fh.read()
         m = re.search(r"preset:.*?options:\s*\[(.*?)\]", text, re.S)
         options = {o.strip().strip("'\"") for o in m.group(1).split(",")} if m else set()
