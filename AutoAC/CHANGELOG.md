@@ -5,6 +5,20 @@
 - Yêu cầu iOS 14.0 trở lên.
 - Xóa phiên bản cũ trước khi cài đặt bản mới này.
 
+## [2.1.163] — 2026-12-11 07:58 (GMT+7)
+
+- **Cấp độ:** Patch (Vá lỗi) · 2.1.162 → 2.1.163
+- **Build:** [#173](https://github.com/2KGT/build/actions/runs/48685736075) · macOS · commit `9bdad24` · bởi @2KGT
+- **Gói:** `com.kyic.autoac_2.1.163_iphoneos-arm64.deb` (490.2 KB, sha256 `0698a6ccb926…`)
+- **Nhật ký:** 22 cảnh báo, 0 lỗi, 66 giây
+- **YouTube X** (https://github.com/PoomSmart/YouTube-X @ `9a8e60a`): v1.7.24 · MIT — không đổi so với lần build trước
+- **NoYTPremium** (https://github.com/PoomSmart/NoYTPremium @ `0ae2f17`): v1.0.7 · MIT — không đổi so với lần build trước
+
+### Thay đổi
+- `9bdad2488` Add files via upload
+- `dc953bb8f` Add files via upload
+- `0f9050cb8` Add files via upload
+
 ## [2.1.162] — 2026-12-11 07:23 (GMT+7)
 
 - **Cấp độ:** giữ nguyên version 2.1.162 (build lại)
