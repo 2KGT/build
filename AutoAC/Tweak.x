@@ -23,7 +23,7 @@
 #import "BuildInfo.h"
 #endif
 #ifndef TWEAK_BUILD_VERSION
-#define TWEAK_BUILD_VERSION @"2.1.167"
+#define TWEAK_BUILD_VERSION @"2.1.168"
 #endif
 #ifndef TWEAK_UPSTREAM_COUNT
 #define TWEAK_UPSTREAM_COUNT 0
@@ -10104,6 +10104,14 @@ static void ACGPresentTabEditor(void) {
     track.strokeColor = [[UIColor.labelColor colorWithAlphaComponent:0.09] resolvedColorWithTraitCollection:tc].CGColor;
     track.lineWidth = _thickness;
     [self.layer insertSublayer:track atIndex:0];
+    CAShapeLayer *tick = [CAShapeLayer layer];   // vòng nét đứt phía trong như thang đo
+    tick.name = @"seg";
+    tick.path = [UIBezierPath bezierPathWithArcCenter:c radius:MAX(4, r - _thickness / 2 - 7) startAngle:0 endAngle:2 * M_PI clockwise:YES].CGPath;
+    tick.fillColor = UIColor.clearColor.CGColor;
+    tick.strokeColor = [[UIColor.labelColor colorWithAlphaComponent:0.22] resolvedColorWithTraitCollection:tc].CGColor;
+    tick.lineWidth = 1.2;
+    tick.lineDashPattern = @[@1.5, @4.5];
+    [self.layer insertSublayer:tick atIndex:1];
     if (denom > 0) {
         CGFloat start = -M_PI_2, gap = _values.count > 1 ? 0.04 : 0;
         for (NSUInteger i = 0; i < _values.count; i++) {
@@ -10118,6 +10126,8 @@ static void ACGPresentTabEditor(void) {
             seg.strokeColor = [(i < _colors.count ? _colors[i] : UIColor.systemGrayColor) resolvedColorWithTraitCollection:tc].CGColor;
             seg.lineWidth = _thickness;
             seg.lineCap = kCALineCapButt;
+            seg.shadowColor = seg.strokeColor;   // ánh sáng neon quanh mỗi đoạn
+            seg.shadowOpacity = 0.55; seg.shadowRadius = 5; seg.shadowOffset = CGSizeZero;
             [self.layer insertSublayer:seg atIndex:(unsigned)(i + 1)];
             start = end;
         }
@@ -10195,21 +10205,30 @@ static UIView *AutoACChartRow(NSString *name, NSString *note, NSString *value, U
 }
 
 // Thẻ biểu đồ: tiêu đề nhỏ + các hàng, nền mờ bo góc
+// Nhãn tiêu đề kiểu bảng điều khiển: chữ đơn cách đều, dãn chữ, dấu ▍ màu nhấn phía trước
+static UILabel *AutoACEyebrow(NSString *text) {
+    UILabel *l = [[UILabel alloc] init];
+    NSMutableAttributedString *as = [[NSMutableAttributedString alloc] initWithString:@"▍" attributes:@{NSFontAttributeName: [UIFont monospacedSystemFontOfSize:10 weight:UIFontWeightBold], NSForegroundColorAttributeName: UIColor.systemCyanColor}];
+    [as appendAttributedString:[[NSAttributedString alloc] initWithString:[@" " stringByAppendingString:text ?: @""] attributes:@{NSFontAttributeName: [UIFont monospacedSystemFontOfSize:10 weight:UIFontWeightSemibold], NSForegroundColorAttributeName: UIColor.secondaryLabelColor, NSKernAttributeName: @1.6}]];
+    l.attributedText = as;
+    return l;
+}
 static BOOL gChartEntrance = NO;
 static NSInteger gChartEntranceIdx = 0;
 static UIView *AutoACChartCard(NSString *title, NSArray<UIView *> *rows) {
     UIView *card = [[UIView alloc] init];
     card.translatesAutoresizingMaskIntoConstraints = NO;
-    card.backgroundColor = [UIColor.labelColor colorWithAlphaComponent:0.06];
-    card.layer.cornerRadius = 14;
+    card.backgroundColor = [UIColor.labelColor colorWithAlphaComponent:0.05];
+    card.layer.borderWidth = 0.5;
+    card.layer.borderColor = [UIColor.labelColor colorWithAlphaComponent:0.12].CGColor;
+    card.layer.cornerRadius = 18;
     card.layer.cornerCurve = kCACornerCurveContinuous;
     UIStackView *stack = [[UIStackView alloc] init];
     stack.axis = UILayoutConstraintAxisVertical;
     stack.spacing = 8;
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     if (title.length) {
-        UILabel *t = AutoACLabel(title.uppercaseString, 10.5, UIFontWeightBold, UIColor.secondaryLabelColor);
-        [stack addArrangedSubview:t];
+        [stack addArrangedSubview:AutoACEyebrow(title.uppercaseString)];
     }
     for (UIView *r in rows) [stack addArrangedSubview:r];
     [card addSubview:stack];
@@ -10346,52 +10365,70 @@ static void AutoACCleanSelected(void (^done)(void)) {
     if (top) [top presentViewController:alert animated:YES completion:nil]; else if (done) done();
 }
 
-// Một dòng chú thích: ô tích + chấm màu + tên, số liệu, mức rủi ro và hậu quả. Chạm cả dòng để tích / bỏ tích
-static UIView *AutoACCleanRow(NSString *tag, NSString *name, NSString *detail, UIColor *dotColor, void (^toggled)(void)) {
+// Một dòng của bảng: ô tích · tên + nhãn rủi ro · dung lượng, thanh tỉ lệ màu, hậu quả. Chạm cả dòng để tích / bỏ tích
+static UIView *AutoACCleanRow(NSString *tag, NSString *name, NSString *sizeText, NSString *pctText, UIColor *color, double fraction, void (^toggled)(void)) {
     NSInteger level; NSString *riskText, *effect; UIColor *riskColor;
     AutoACCleanMeta(tag, &level, &riskText, &effect, &riskColor);
     BOOL selectable = level < 3;
     UIImageView *check = [[UIImageView alloc] init];
     check.translatesAutoresizingMaskIntoConstraints = NO;
     check.contentMode = UIViewContentModeScaleAspectFit;
-    [check.widthAnchor constraintEqualToConstant:22].active = YES;
-    [check.heightAnchor constraintEqualToConstant:22].active = YES;
+    [check.widthAnchor constraintEqualToConstant:24].active = YES;
+    [check.heightAnchor constraintEqualToConstant:24].active = YES;
     void (^paint)(void) = ^{
         BOOL on = [gCleanSel containsObject:tag];
-        UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:19 weight:UIImageSymbolWeightMedium];
+        UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:20 weight:UIImageSymbolWeightRegular];
         check.image = [UIImage systemImageNamed:!selectable ? @"lock.fill" : (on ? @"checkmark.circle.fill" : @"circle") withConfiguration:cfg];
-        check.tintColor = !selectable ? UIColor.tertiaryLabelColor : (on ? riskColor : UIColor.tertiaryLabelColor);
+        check.tintColor = !selectable ? UIColor.tertiaryLabelColor : (on ? color : UIColor.tertiaryLabelColor);
     };
     paint();
-    UIView *dot = [[UIView alloc] init];
-    dot.translatesAutoresizingMaskIntoConstraints = NO;
-    dot.backgroundColor = dotColor;
-    dot.layer.cornerRadius = 5;
-    [dot.widthAnchor constraintEqualToConstant:10].active = YES;
-    [dot.heightAnchor constraintEqualToConstant:10].active = YES;
-    UILabel *n = AutoACLabel(name, 12.5, UIFontWeightSemibold, UIColor.labelColor);
-    UIStackView *nameRow = [[UIStackView alloc] initWithArrangedSubviews:@[dot, n]];
-    nameRow.axis = UILayoutConstraintAxisHorizontal; nameRow.alignment = UIStackViewAlignmentCenter; nameRow.spacing = 6;
-    UILabel *d = AutoACLabel(detail, 10.5, UIFontWeightRegular, UIColor.secondaryLabelColor);
-    d.font = [UIFont monospacedDigitSystemFontOfSize:10.5 weight:UIFontWeightRegular];
-    UILabel *risk = [[UILabel alloc] init];
-    risk.numberOfLines = 0;
-    NSMutableAttributedString *as = [[NSMutableAttributedString alloc] initWithString:riskText attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:10.5 weight:UIFontWeightBold], NSForegroundColorAttributeName: riskColor}];
-    [as appendAttributedString:[[NSAttributedString alloc] initWithString:[@" · " stringByAppendingString:effect] attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:10.5], NSForegroundColorAttributeName: UIColor.secondaryLabelColor}]];
-    risk.attributedText = as;
-    UIStackView *text = [[UIStackView alloc] initWithArrangedSubviews:@[nameRow, d, risk]];
-    text.axis = UILayoutConstraintAxisVertical; text.spacing = 1;
-    UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[check, text]];
-    row.axis = UILayoutConstraintAxisHorizontal; row.alignment = UIStackViewAlignmentTop; row.spacing = 8;
+    UILabel *n = AutoACLabel(name, 13.5, UIFontWeightSemibold, UIColor.labelColor);
+    n.lineBreakMode = NSLineBreakByTruncatingTail;
+    [n setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+    // nhãn rủi ro dạng chip
+    UILabel *chipText = [[UILabel alloc] init];
+    chipText.translatesAutoresizingMaskIntoConstraints = NO;
+    chipText.text = riskText.uppercaseString;
+    chipText.font = [UIFont monospacedSystemFontOfSize:8.5 weight:UIFontWeightBold];
+    chipText.textColor = riskColor;
+    UIView *chip = [[UIView alloc] init];
+    chip.translatesAutoresizingMaskIntoConstraints = NO;
+    chip.backgroundColor = [riskColor colorWithAlphaComponent:0.16];
+    chip.layer.cornerRadius = 5;
+    chip.layer.borderWidth = 0.5;
+    chip.layer.borderColor = [riskColor colorWithAlphaComponent:0.5].CGColor;
+    [chip addSubview:chipText];
+    [NSLayoutConstraint activateConstraints:@[
+        [chipText.topAnchor constraintEqualToAnchor:chip.topAnchor constant:2], [chipText.bottomAnchor constraintEqualToAnchor:chip.bottomAnchor constant:-2],
+        [chipText.leadingAnchor constraintEqualToAnchor:chip.leadingAnchor constant:5], [chipText.trailingAnchor constraintEqualToAnchor:chip.trailingAnchor constant:-5]]];
+    [chip setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [chip setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    UIView *spacer = [[UIView alloc] init];
+    [spacer setContentHuggingPriority:UILayoutPriorityDefaultLow - 1 forAxis:UILayoutConstraintAxisHorizontal];
+    UILabel *sz = [[UILabel alloc] init];
+    NSMutableAttributedString *sa = [[NSMutableAttributedString alloc] initWithString:sizeText attributes:@{NSFontAttributeName: [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightBold], NSForegroundColorAttributeName: UIColor.labelColor}];
+    [sa appendAttributedString:[[NSAttributedString alloc] initWithString:[@"  " stringByAppendingString:pctText] attributes:@{NSFontAttributeName: [UIFont monospacedDigitSystemFontOfSize:10.5 weight:UIFontWeightMedium], NSForegroundColorAttributeName: UIColor.secondaryLabelColor}]];
+    sz.attributedText = sa;
+    [sz setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [sz setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    UIStackView *top = [[UIStackView alloc] initWithArrangedSubviews:@[n, chip, spacer, sz]];
+    top.axis = UILayoutConstraintAxisHorizontal; top.alignment = UIStackViewAlignmentCenter; top.spacing = 7;
+    UIView *bar = AutoACChartMakeBar(@[@(MAX(0.012, MIN(1.0, fraction)))], @[color], 1.0, 4);
+    UILabel *fx = AutoACLabel(effect, 10.5, UIFontWeightRegular, UIColor.secondaryLabelColor);
+    fx.numberOfLines = 0;
+    UIStackView *col = [[UIStackView alloc] initWithArrangedSubviews:@[top, bar, fx]];
+    col.axis = UILayoutConstraintAxisVertical; col.spacing = 5;
+    UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[check, col]];
+    row.axis = UILayoutConstraintAxisHorizontal; row.alignment = UIStackViewAlignmentTop; row.spacing = 10;
     row.translatesAutoresizingMaskIntoConstraints = NO;
     row.userInteractionEnabled = NO;
     UIButton *hit = [UIButton buttonWithType:UIButtonTypeCustom];
     hit.translatesAutoresizingMaskIntoConstraints = NO;
     [hit addSubview:row];
     [NSLayoutConstraint activateConstraints:@[
-        [row.topAnchor constraintEqualToAnchor:hit.topAnchor constant:3], [row.bottomAnchor constraintEqualToAnchor:hit.bottomAnchor constant:-3],
-        [row.leadingAnchor constraintEqualToAnchor:hit.leadingAnchor], [row.trailingAnchor constraintEqualToAnchor:hit.trailingAnchor]]];
-    hit.layer.cornerRadius = 8;
+        [row.topAnchor constraintEqualToAnchor:hit.topAnchor constant:6], [row.bottomAnchor constraintEqualToAnchor:hit.bottomAnchor constant:-6],
+        [row.leadingAnchor constraintEqualToAnchor:hit.leadingAnchor constant:4], [row.trailingAnchor constraintEqualToAnchor:hit.trailingAnchor constant:-4]]];
+    hit.layer.cornerRadius = 12;
     AutoACAddHighlight(hit);
     [hit addAction:[UIAction actionWithHandler:^(UIAction *a) {
         if (!selectable) { [[UINotificationFeedbackGenerator new] notificationOccurred:UINotificationFeedbackTypeWarning]; return; }
@@ -10401,6 +10438,31 @@ static UIView *AutoACCleanRow(NSString *tag, NSString *name, NSString *detail, U
         if (toggled) toggled();
     }] forControlEvents:UIControlEventTouchUpInside];
     return hit;
+}
+
+// Ô số liệu nhỏ: nhãn mono, số lớn, ghi chú
+static UIView *AutoACStatTile(NSString *label, NSString *value, NSString *sub, UIColor *accent, UILabel **valueOut, UILabel **subOut) {
+    UIView *tile = [[UIView alloc] init];
+    tile.backgroundColor = [UIColor.labelColor colorWithAlphaComponent:0.05];
+    tile.layer.cornerRadius = 16;
+    tile.layer.borderWidth = 0.5;
+    tile.layer.borderColor = [UIColor.labelColor colorWithAlphaComponent:0.12].CGColor;
+    UILabel *l = AutoACEyebrow(label);
+    UILabel *v = AutoACLabel(value, 17, UIFontWeightBold, accent);
+    v.font = [UIFont monospacedDigitSystemFontOfSize:17 weight:UIFontWeightBold];
+    v.adjustsFontSizeToFitWidth = YES; v.minimumScaleFactor = 0.6;
+    UILabel *sb = AutoACLabel(sub, 10.5, UIFontWeightRegular, UIColor.secondaryLabelColor);
+    sb.adjustsFontSizeToFitWidth = YES; sb.minimumScaleFactor = 0.7;
+    UIStackView *st = [[UIStackView alloc] initWithArrangedSubviews:@[l, v, sb]];
+    st.axis = UILayoutConstraintAxisVertical; st.spacing = 3;
+    st.translatesAutoresizingMaskIntoConstraints = NO;
+    [tile addSubview:st];
+    [NSLayoutConstraint activateConstraints:@[
+        [st.topAnchor constraintEqualToAnchor:tile.topAnchor constant:11], [st.bottomAnchor constraintEqualToAnchor:tile.bottomAnchor constant:-11],
+        [st.leadingAnchor constraintEqualToAnchor:tile.leadingAnchor constant:11], [st.trailingAnchor constraintEqualToAnchor:tile.trailingAnchor constant:-9]]];
+    if (valueOut) *valueOut = v;
+    if (subOut) *subOut = sb;
+    return tile;
 }
 
 // Khung xem dung lượng và dọn dẹp: mở từ "Xoá thủ công". Nút Dọn dẹp ngay luôn nổi ở đáy khung, dọn xong khung không đóng mà cập nhật số liệu.
@@ -10513,27 +10575,59 @@ static void AutoACPresentStoragePanel(void) {
             ? [NSString stringWithFormat:AutoACT(@"dữ liệu YouTube trên máy · bản cài app %@ (không tính)"), AutoACFormatBytes(bundleSize)]
             : AutoACT(@"dữ liệu YouTube trên máy"), 11, UIFontWeightRegular, UIColor.secondaryLabelColor);
         totalCaption.numberOfLines = 0;
-        NSMutableArray<UIView *> *legend = [NSMutableArray array];
+        // Hero: tổng dung lượng lớn bên trái, vòng phân bổ phát sáng bên phải (giữa vòng là số sẽ dọn)
+        NSString *totNum = total, *totUnit = @"";
+        NSRange sp = [total rangeOfString:@" "];
+        if (sp.location != NSNotFound) { totNum = [total substringToIndex:sp.location]; totUnit = [total substringFromIndex:sp.location]; }
+        UILabel *bigTotal = [[UILabel alloc] init];
+        NSMutableAttributedString *bt = [[NSMutableAttributedString alloc] initWithString:totNum attributes:@{NSFontAttributeName: [UIFont monospacedDigitSystemFontOfSize:36 weight:UIFontWeightBold], NSForegroundColorAttributeName: UIColor.labelColor}];
+        [bt appendAttributedString:[[NSAttributedString alloc] initWithString:totUnit attributes:@{NSFontAttributeName: [UIFont monospacedSystemFontOfSize:15 weight:UIFontWeightMedium], NSForegroundColorAttributeName: UIColor.systemCyanColor}]];
+        bigTotal.attributedText = bt;
+        bigTotal.adjustsFontSizeToFitWidth = YES; bigTotal.minimumScaleFactor = 0.6;
+        UIStackView *heroText = [[UIStackView alloc] initWithArrangedSubviews:@[AutoACEyebrow(AutoACT(@"Dữ liệu trên máy").uppercaseString), bigTotal, totalCaption]];
+        heroText.axis = UILayoutConstraintAxisVertical; heroText.spacing = 6;
+        AutoACDonutView *donut = AutoACMakeDonut(segV, segC, dataTotal, 118, 11, AutoACFormatBytes(AutoACSelectedBytes()), AutoACT(@"sẽ dọn"));
+        [donut setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+        UIStackView *hero = [[UIStackView alloc] initWithArrangedSubviews:@[heroText, donut]];
+        hero.axis = UILayoutConstraintAxisHorizontal; hero.alignment = UIStackViewAlignmentCenter; hero.spacing = 12;
+        [stack addArrangedSubview:AutoACChartCard(nil, @[hero])];
+
+        // Ba ô số liệu
+        unsigned long long safeBytes = 0, biggest = 0; NSString *biggestName = @"-"; double biggestPct = 0;
+        for (NSArray *r in dataRows) {
+            NSInteger lv; NSString *rt, *ef; UIColor *cc;
+            AutoACCleanMeta(r[0], &lv, &rt, &ef, &cc);
+            unsigned long long sz = [r[1] unsignedLongLongValue];
+            if (lv == 0) safeBytes += sz;
+            if (sz > biggest) { biggest = sz; NSString *nn, *nt; UIColor *dc; AutoACStorageStyle(r[0], &nn, &nt, &dc); biggestName = nn; biggestPct = dataTotal > 0 ? sz / dataTotal * 100.0 : 0; }
+        }
+        __block UILabel *selVal = nil, *selSub = nil;
+        UIView *t1 = AutoACStatTile(AutoACT(@"Sẽ dọn"), AutoACFormatBytes(AutoACSelectedBytes()), [NSString stringWithFormat:AutoACT(@"đã chọn %lu mục"), (unsigned long)gCleanSel.count], UIColor.systemBlueColor, &selVal, &selSub);
+        UIView *t2 = AutoACStatTile(AutoACT(@"An toàn"), AutoACFormatBytes(safeBytes), AutoACT(@"dọn không mất gì"), UIColor.systemGreenColor, nil, nil);
+        UIView *t3 = AutoACStatTile(AutoACT(@"Lớn nhất"), biggestName, [NSString stringWithFormat:@"%.0f%% %@", biggestPct, AutoACT(@"tổng")], UIColor.systemPurpleColor, nil, nil);
+        UIStackView *tiles = [[UIStackView alloc] initWithArrangedSubviews:@[t1, t2, t3]];
+        tiles.axis = UILayoutConstraintAxisHorizontal; tiles.distribution = UIStackViewDistributionFillEqually; tiles.spacing = 8;
+        [stack addArrangedSubview:tiles];
+
+        // Bảng danh mục có ô tích
+        void (^refreshSel)(void) = ^{
+            NSString *bytes = AutoACFormatBytes(AutoACSelectedBytes());
+            selVal.text = bytes;
+            selSub.text = [NSString stringWithFormat:AutoACT(@"đã chọn %lu mục"), (unsigned long)gCleanSel.count];
+            donut.centerTop.text = bytes;
+            updateButton();
+        };
+        NSMutableArray<UIView *> *rowsUI = [NSMutableArray array];
         for (NSArray *r in dataRows) {
             NSString *n, *note; UIColor *c;
             AutoACStorageStyle(r[0], &n, &note, &c);
             double v = [r[1] doubleValue];
-            NSString *detail = [NSString stringWithFormat:@"%@ · %.0f%%", AutoACFormatBytes([r[1] unsignedLongLongValue]), dataTotal > 0 ? v / dataTotal * 100.0 : 0];
-            [legend addObject:AutoACCleanRow(r[0], n, detail, c, ^{ updateButton(); })];
+            [rowsUI addObject:AutoACCleanRow(r[0], n, AutoACFormatBytes([r[1] unsignedLongLongValue]), [NSString stringWithFormat:@"%.0f%%", dataTotal > 0 ? v / dataTotal * 100.0 : 0], c, maxRow > 0 ? v / maxRow : 0, refreshSel)];
         }
-        UIStackView *legendStack = [[UIStackView alloc] initWithArrangedSubviews:legend];
-        legendStack.axis = UILayoutConstraintAxisVertical;
-        legendStack.spacing = 6;
-        [legendStack setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
-        AutoACDonutView *donut = AutoACMakeDonut(segV, segC, dataTotal, 104, 15, total, AutoACT(@"đã dùng"));
-        [donut setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
-        UIStackView *chartRow = [[UIStackView alloc] initWithArrangedSubviews:@[legendStack, donut]];   // chú thích bên trái, biểu đồ bên phải
-        chartRow.axis = UILayoutConstraintAxisHorizontal;
-        chartRow.alignment = UIStackViewAlignmentTop;
-        chartRow.spacing = 10;
         UILabel *keep = AutoACLabel(AutoACT(@"Chạm vào từng dòng để tích chọn mục cần dọn. Mục xanh dọn an toàn; mục cam và đỏ có thể mất dữ liệu nên mặc định không chọn."), 10.5, UIFontWeightRegular, UIColor.secondaryLabelColor);
         keep.numberOfLines = 0;
-        [stack addArrangedSubview:AutoACChartCard(AutoACT(@"Phân bổ & dọn dẹp"), @[chartRow, totalCaption, keep])];
+        [rowsUI addObject:keep];
+        [stack addArrangedSubview:AutoACChartCard(AutoACT(@"Danh mục dọn dẹp"), rowsUI)];
 
 
         // Mục lớn nhất
@@ -16116,22 +16210,35 @@ static void AutoACUpdateClock(UIView *bar) {
         }
     }
     UIView *parent = ts.superview;
-    UILabel *lab = (UILabel *)[parent viewWithTag:kAutoACClockTag];
+    UIView *pill = [parent viewWithTag:kAutoACClockTag];
+    UILabel *lab = (UILabel *)[pill viewWithTag:kAutoACClockTag + 1];
     BOOL weHid = ts && objc_getAssociatedObject(ts, kAutoACClockHidTsKey) != nil;
     void (^restore)(void) = ^{ if (weHid) { ts.hidden = NO; objc_setAssociatedObject(ts, kAutoACClockHidTsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC); } };
-    if (!ts || !parent || ![kPrefs boolForKey:kShowClockKey] || (ts.hidden && !weHid) || CGRectGetHeight(ts.frame) < 4 || CGRectGetHeight(bar.bounds) < 8) { lab.hidden = YES; restore(); return; }
-    if (!lab) {
+    if (!ts || !parent || ![kPrefs boolForKey:kShowClockKey] || (ts.hidden && !weHid) || CGRectGetHeight(ts.frame) < 4 || CGRectGetHeight(bar.bounds) < 8) { pill.hidden = YES; restore(); return; }
+    if (!pill) {
+        pill = [[UIView alloc] init];
+        pill.tag = kAutoACClockTag;
+        pill.userInteractionEnabled = NO;
         lab = [[UILabel alloc] init];
-        lab.tag = kAutoACClockTag;
-        lab.userInteractionEnabled = NO;
+        lab.tag = kAutoACClockTag + 1;
         lab.textAlignment = NSTextAlignmentCenter;
         lab.numberOfLines = 2;
-        lab.backgroundColor = [UIColor colorWithWhite:0 alpha:0.42];
-        lab.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.18].CGColor;
-        lab.layer.borderWidth = 0.5;
-        lab.clipsToBounds = YES;
-        [parent addSubview:lab];
+        [pill addSubview:lab];
+        [parent addSubview:pill];
     }
+    // nền: kính lỏng mặc định của chức năng Kính lỏng (giống nút Overlay); tắt Kính lỏng thì nền đen mờ có viền
+    BOOL glassOn = AutoACGlassOn(kGlassTopKey);
+    UIVisualEffectView *glass = (UIVisualEffectView *)[pill viewWithTag:kAutoACClockTag + 2];
+    if (glassOn && !glass) {
+        glass = AutoACMakeGlassViewStyle(YES);
+        glass.tag = kAutoACClockTag + 2;
+        glass.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+        glass.contentView.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.30];
+        [pill insertSubview:glass atIndex:0];
+    } else if (!glassOn && glass) { [glass removeFromSuperview]; glass = nil; }
+    pill.backgroundColor = glassOn ? UIColor.clearColor : [UIColor colorWithWhite:0 alpha:0.42];
+    pill.layer.borderWidth = glassOn ? 0 : 0.5;
+    pill.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.18].CGColor;
     static NSDateFormatter *fmt;
     static dispatch_once_t once;
     dispatch_once(&once, ^{ fmt = [[NSDateFormatter alloc] init]; fmt.dateFormat = @"HH:mm"; });
@@ -16177,7 +16284,7 @@ static void AutoACUpdateClock(UIView *bar) {
     CGFloat x = known ? CGRectGetMinX(tf) : CGRectGetMaxX(tf) + 8;
     CGFloat limit = CGRectGetWidth(parent.bounds) * 0.62;   // không lấn sang cụm nút bên phải; gặp nút chương cùng hàng thì dừng trước nó
     for (UIView *sib in parent.subviews) {
-        if (sib == lab || sib == ts || sib.hidden || sib.alpha < 0.01 || CGRectGetHeight(sib.frame) < 4 || CGRectGetWidth(sib.frame) < 50) continue;   // chỉ tên chương (rộng) mới chặn; nút mũi tên nhỏ sát giờ thì bỏ qua
+        if (sib == pill || sib == ts || sib.hidden || sib.alpha < 0.01 || CGRectGetHeight(sib.frame) < 4 || CGRectGetWidth(sib.frame) < 50) continue;   // chỉ tên chương (rộng) mới chặn; nút mũi tên nhỏ sát giờ thì bỏ qua
         CGRect r = sib.frame;
         if (fabs(CGRectGetMidY(r) - CGRectGetMidY(tf)) > CGRectGetHeight(tf) * 0.7) continue;
         if (CGRectGetMinX(r) > CGRectGetMinX(tf) + 20 && CGRectGetMinX(r) - 6 < limit) limit = CGRectGetMinX(r) - 6;
@@ -16194,10 +16301,14 @@ static void AutoACUpdateClock(UIView *bar) {
     if (known) {
         if (!ts.hidden) { ts.hidden = YES; objc_setAssociatedObject(ts, kAutoACClockHidTsKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }   // viên thuốc này thay khung giờ gốc
     } else restore();
-    lab.hidden = NO;
-    lab.layer.cornerRadius = MIN(h / 2, 14);
-    if (!CGRectEqualToRect(lab.frame, f)) lab.frame = f;
-    if (fabs(lab.alpha - ts.alpha) > 0.01) lab.alpha = ts.alpha;   // cùng nhịp ẩn/hiện với thanh điều khiển
+    pill.hidden = NO;
+    CGFloat radius = MIN(h / 2, 14);
+    pill.layer.cornerRadius = radius;
+    pill.clipsToBounds = !glassOn;
+    if (!CGRectEqualToRect(pill.frame, f)) pill.frame = f;
+    lab.frame = pill.bounds;
+    if (glass) AutoACShapeGlass(glass, pill.bounds);
+    if (fabs(pill.alpha - ts.alpha) > 0.01) pill.alpha = ts.alpha;   // cùng nhịp ẩn/hiện với thanh điều khiển
 }
 
 @implementation AutoACBottomSync
@@ -18538,6 +18649,15 @@ static NSDictionary<NSString *, NSString *> *AutoACEnglishTable(void) {
         @"app mở lại ở màn hình đầu": @"app reopens at the first screen",
         @"ảnh, dữ liệu xem trước sẽ tải lại khi cần": @"images and previews reload when needed",
         @"Bộ nhớ đệm": @"Cache",
+        @"Dữ liệu trên máy": @"Data on device",
+        @"Sẽ dọn": @"To clean",
+        @"sẽ dọn": @"to clean",
+        @"đã chọn %lu mục": @"%lu selected",
+        @"An toàn": @"Safe",
+        @"dọn không mất gì": @"nothing is lost",
+        @"Lớn nhất": @"Largest",
+        @"tổng": @"total",
+        @"Danh mục dọn dẹp": @"Cleanup categories",
         @"\n[Layout thanh dưới đã gặp] %@\n": @"\n[Bottom bar layouts seen] %@\n",
         @"\n[Chân trình phát lúc toàn màn hình]\n%@": @"\n[Player bottom while fullscreen]\n%@",
         @"\n[Vùng vuốt chân trình phát]\n%@": @"\n[Player bottom swipe area]\n%@",
