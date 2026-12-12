@@ -24,7 +24,7 @@ static void AutoACDumpTree(UIView *root, UIView *rel, int depth, int maxDepth, N
 #import "BuildInfo.h"
 #endif
 #ifndef TWEAK_BUILD_VERSION
-#define TWEAK_BUILD_VERSION @"2.1.189"
+#define TWEAK_BUILD_VERSION @"2.1.190"
 #endif
 #ifndef TWEAK_UPSTREAM_COUNT
 #define TWEAK_UPSTREAM_COUNT 0
@@ -451,6 +451,9 @@ static unsigned long long AutoACDirectorySize(NSString *path) {
 // Xoá sạch cả Caches/tmp khi app đang chạy từng làm YouTube thoát và mất đăng nhập.
 // Thư mục tải xuống đang dùng (đang tải, đang ghép, đang mở bảng chia sẻ): tuyệt đối không dọn
 static NSString *gHeldDir = nil;
+// Đang tải / còn hàng đợi / còn lượt tải dở lưu để mở lại / tệp đã tải chưa lưu xong: TUYỆT ĐỐI không tự động dọn.
+// Chỉ khi tải xong VÀ đã lưu hoàn chỉnh (Ảnh / chia sẻ xong) thì bộ tự động dọn mới được tính toán và xoá.
+static BOOL AutoACDownloadBusy(void);
 
 static BOOL AutoACIsProtectedCachePath(NSString *path) {
     NSString *p = path.lowercaseString;
@@ -553,6 +556,7 @@ static void AutoACPruneEmptyDirs(NSString *root) {
 }
 
 static unsigned long long AutoACClearCache(BOOL manual) {
+    if (!manual && AutoACDownloadBusy()) return 0;   // tự động dọn chờ tải và lưu xong
     NSString *caches = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
     unsigned long long freed = 0;
     for (NSString *d in @[caches ?: @"", NSTemporaryDirectory() ?: @""]) {
@@ -1414,11 +1418,19 @@ static NSDictionary *AutoACBestAudio(NSDictionary *streaming) {
 }
 
 static BOOL AutoACDownloadURL(NSURL *source, int64_t total, NSURL *dest, void (^progress)(int64_t bytes)) {
-    [NSFileManager.defaultManager createFileAtPath:dest.path contents:nil attributes:nil];
+    NSFileManager *fm = NSFileManager.defaultManager;
+    // Tải tiếp: tệp dở từ lần trước (thoát / đóng app / mất mạng) được giữ nguyên và nối tiếp từ đúng vị trí đã tải
+    int64_t have = (int64_t)[[fm attributesOfItemAtPath:dest.path error:nil] fileSize];
+    int64_t offset = 0;
+    if (have > 0 && total > 0 && have <= total) offset = have;
+    else if (have > 0) [fm removeItemAtURL:dest error:nil];   // không biết kích thước hoặc tệp lớn hơn dự kiến: tải lại từ đầu cho chắc
+    if (total > 0 && offset >= total) { if (progress) progress(offset); return YES; }   // đã đủ byte
+    if (offset == 0) [fm createFileAtPath:dest.path contents:nil attributes:nil];
     NSFileHandle *handle = [NSFileHandle fileHandleForWritingAtPath:dest.path];
     if (!handle) return NO;
+    [handle seekToEndOfFile];
+    if (offset > 0 && progress) progress(offset);
     const int64_t chunk = 6 * 1024 * 1024;
-    int64_t offset = 0;
     BOOL finished = NO;
     while (!finished) {
         while (gDLPaused && !gDLCancelled) [NSThread sleepForTimeInterval:0.3];   // tạm dừng giữa các đoạn
@@ -1588,7 +1600,7 @@ static void AutoACDownloadFinishedOne(NSURL *file, NSString *error) {
         if (!file) {
             AutoACShowHub(@"exclamationmark.triangle.fill", UIColor.systemRedColor,
                           error ?: AutoACT(@"Tải không thành công"), @"", 3.0);
-            AutoACReleaseDir(myDir);   // tải lỗi: bỏ phần đã tải dở
+            if ([gHeldDir isEqualToString:myDir]) gHeldDir = nil;   // tải lỗi / bị ngắt: GIỮ phần đã tải dở để lần sau tải tiếp (chỉ xoá khi người dùng huỷ)
             AutoACBatchItemFailed(jobID);
             return;
         }
@@ -1630,6 +1642,11 @@ static NSString *const kDLPendingKey = @"AutoACDLPending";
 
 // Lưu lượt tải đang chạy và hàng đợi để mở lại app thì tiếp tục (bị thoát giữa chừng không mất)
 static BOOL AutoACDownloadQueueEmpty(void) { return gDLQueue.count == 0; }
+
+static BOOL AutoACDownloadBusy(void) {
+    if (gDownloading || gDLQueue.count > 0 || gHeldDir.length > 0) return YES;
+    return [[kPrefs arrayForKey:kDLPendingKey] count] > 0;   // còn lượt tải dở sẽ tự tiếp tục khi mở lại app
+}
 
 static void AutoACPersistDownloads(void) {
     NSMutableArray *list = [NSMutableArray array];
@@ -1706,8 +1723,11 @@ static void AutoACRunDownload(NSDictionary *video, NSDictionary *audio, NSString
     gDLName = title;
     gDLLabel = video ? AutoACT(@"Đang tải video") : AutoACT(@"Đang tải âm thanh");
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        NSURL *dir = [[NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES]
-                      URLByAppendingPathComponent:[@"AutoAC-" stringByAppendingString:NSUUID.UUID.UUIDString] isDirectory:YES];
+        // Thư mục cố định theo video (trong Application Support, không phải tmp/Caches) để tải tiếp được sau khi thoát app và không bị bộ dọn xoá
+        NSString *jobID = [gDLCurrentJob[@"id"] isKindOfClass:NSString.class] ? gDLCurrentJob[@"id"] : NSUUID.UUID.UUIDString;
+        NSURL *support = [NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask].firstObject;
+        NSURL *dir = [[support URLByAppendingPathComponent:@"AutoACPartial" isDirectory:YES]
+                      URLByAppendingPathComponent:[NSString stringWithFormat:@"%@-%@", AutoACSafeFileName(jobID), video ? @"v" : @"a"] isDirectory:YES];
         [NSFileManager.defaultManager createDirectoryAtURL:dir withIntermediateDirectories:YES attributes:nil error:nil];
         gHeldDir = dir.path;   // giữ thư mục này khỏi bị dọn cho tới khi tải xong và dùng xong
         NSString *name = AutoACSafeFileName(title);
@@ -1717,8 +1737,8 @@ static void AutoACRunDownload(NSDictionary *video, NSDictionary *audio, NSString
         double sum = (double)MAX(vTotal + aTotal, 1);
         NSString *label = video ? AutoACT(@"Đang tải video") : AutoACT(@"Đang tải âm thanh");
 
-        NSURL *videoFile = video ? [dir URLByAppendingPathComponent:@"video.mp4"] : nil;
-        NSURL *audioFile = audio ? [dir URLByAppendingPathComponent:@"audio.m4a"] : nil;
+        NSURL *videoFile = video ? [dir URLByAppendingPathComponent:[NSString stringWithFormat:@"video-%@.mp4", video[@"itag"] ?: @"0"]] : nil;   // theo itag: đổi độ phân giải thì không nối nhầm tệp
+        NSURL *audioFile = audio ? [dir URLByAppendingPathComponent:[NSString stringWithFormat:@"audio-%@.m4a", audio[@"itag"] ?: @"0"]] : nil;
         if (video && !AutoACDownloadURL([NSURL URLWithString:video[@"url"]], vTotal, videoFile, ^(int64_t b) {
                 vBytes = b; AutoACProgressHub((vBytes + aBytes) / sum, label); })) {
             AutoACDownloadFinished(gDLCancelled ? videoFile : nil, AutoACT(@"Không tải được video")); return;
@@ -12873,8 +12893,17 @@ static void AutoACAutoCleanOnce(void) {
     if (gDidAutoClean) return;
     gDidAutoClean = YES;
     if (![kPrefs boolForKey:kAutoClearCacheKey]) return;
+    if (AutoACDownloadBusy()) return;   // còn tải dở / chưa lưu xong: không dọn gì cả
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         NSFileManager *fm = NSFileManager.defaultManager;
+        // Thư mục tải dở bị bỏ quên quá 3 ngày (không còn lượt tải nào chờ) mới được dọn
+        NSString *support = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject;
+        NSString *partialRoot = [support stringByAppendingPathComponent:@"AutoACPartial"];
+        for (NSString *name in [fm contentsOfDirectoryAtPath:partialRoot error:nil]) {
+            NSString *full = [partialRoot stringByAppendingPathComponent:name];
+            NSDate *date = [[fm attributesOfItemAtPath:full error:nil] fileModificationDate];
+            if (date && [date timeIntervalSinceNow] < -3 * 86400.0) [fm removeItemAtPath:full error:nil];
+        }
         NSString *tmp = NSTemporaryDirectory();
         for (NSString *name in [fm contentsOfDirectoryAtPath:tmp error:nil]) {
             if (![name hasPrefix:@"AutoAC-"]) continue;
