@@ -2,7 +2,7 @@
 name: Build Multi Mode IPA Xcode
 
 # Tên mỗi lần chạy hiện rõ trong danh sách Actions (đỡ phải mở từng cái)
-run-name: ${{ contains(inputs.mode, 'Xcode') && format('🈸 Xcode {0} · {1}', inputs.xcode_project, inputs.sign) || format('💉 {0} → {1} · {2}', inputs.preset, inputs.output, inputs.sign) }}
+run-name: ${{ contains(inputs.mode, 'Xcode') && format('🈸 Xcode {0} · {1}', inputs.xcode_project, inputs.sign) || format('🍼 {0} → {1} · {2}', inputs.preset, inputs.output, inputs.sign) }}
 
 # ┌─ BẢNG CẤU HÌNH (đúng thứ tự hiển thị trên GitHub) ──────────────────────────
 # │ 🔀 Chức năng      Build Xcode IPA · Tiêm Tweak IPA
@@ -238,14 +238,14 @@ jobs:
         run: python3 .github/scripts/package_engine.py plan
 
   # ════════════════════════════════════════════════════════════════
-  # JOB 2 — PACKAGE (macOS): 💉 gom tweak → ký → đầu ra → ký IPA → Release
+  # JOB 2 — PACKAGE (macOS): 🍼 gom tweak → ký → đầu ra → ký IPA → Release
   #                          🛠️ build Xcode → IPA → ký IPA → Release
   # ════════════════════════════════════════════════════════════════
   package:
     name: ${{ needs.plan.outputs.mode == 'xcode' && '🛠️ Build Xcode' || '🔨 Đóng gói' }}
     needs: plan
     if: ${{ !inputs.dry_run }}
-    runs-on: ${{ needs.plan.outputs.runner }}   # 💉 macos-latest · 🛠️ theo <Dự án>/xcode.json
+    runs-on: ${{ needs.plan.outputs.runner }}   # 🍼 macos-latest · 🛠️ theo <Dự án>/xcode.json
     timeout-minutes: 90
     permissions:
       contents: write     # tạo Release
