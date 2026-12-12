@@ -24,7 +24,7 @@ static void AutoACDumpTree(UIView *root, UIView *rel, int depth, int maxDepth, N
 #import "BuildInfo.h"
 #endif
 #ifndef TWEAK_BUILD_VERSION
-#define TWEAK_BUILD_VERSION @"2.1.187"
+#define TWEAK_BUILD_VERSION @"2.1.188"
 #endif
 #ifndef TWEAK_UPSTREAM_COUNT
 #define TWEAK_UPSTREAM_COUNT 0
@@ -6049,7 +6049,20 @@ static NSString *ACGPivotItemIdentifier(UIView *item) {
         identifier = [renderer valueForKey:@"pivotIdentifier"];
     } @catch (__unused NSException *exception) {
     }
-    return [identifier isKindOfClass:NSString.class] && [identifier length] != 0 ? identifier : nil;
+    if ([identifier isKindOfClass:NSString.class] && [identifier length] != 0) return identifier;
+    // dự phòng: đọc accessibilityIdentifier dạng id.ui.pivotbar.<ID>.button ở các view con
+    NSMutableArray<UIView *> *queue = [NSMutableArray arrayWithObject:item];
+    NSUInteger guard = 0;
+    while (queue.count && guard++ < 40) {
+        UIView *v = queue.firstObject; [queue removeObjectAtIndex:0];
+        NSString *aid = v.accessibilityIdentifier;
+        if ([aid hasPrefix:@"id.ui.pivotbar."] && [aid hasSuffix:@".button"]) {
+            NSString *mid = [aid substringWithRange:NSMakeRange(15, aid.length - 15 - 7)];
+            if (mid.length) return mid;
+        }
+        [queue addObjectsFromArray:v.subviews];
+    }
+    return nil;
 }
 
 static UIImageView *ACGFindPhotoView(UIView *view) {
@@ -8796,6 +8809,11 @@ static NSAttributedString *AutoACBoardEyebrowWithSymbol(NSString *symbol, NSStri
     self.mockTrack.frame = CGRectMake(rm, H - 10.0 - stripH - 8.0 - trackH, width - 2 * rm, trackH);   // thanh tiến độ nằm TRÊN hàng điều khiển dưới, như trình phát thật
     self.mockFill.frame = CGRectMake(0, 0, CGRectGetWidth(self.mockTrack.bounds) * 0.35, trackH);
     self.mockCaption.hidden = NO;
+    // khung kính bọc cụm icon gốc [tự động phát, chiếu, CC, ⚙️] như trên trình phát thật
+    CGRect nativeUnion = CGRectUnion(CGRectUnion(auto_.frame, cast.frame), CGRectUnion(cc.frame, gear.frame));
+    self.mockToolsCapsule.frame = CGRectInset(nativeUnion, -4, -3);
+    self.mockToolsCapsule.layer.cornerRadius = CGRectGetHeight(self.mockToolsCapsule.frame) / 2;
+    self.mockToolsCapsule.hidden = NO;
     [self layoutStripFrames];
     y += mockHeight + 12;
     // ẩn header dải dọc (không có nhãn riêng bên ngoài mock)
@@ -9403,6 +9421,17 @@ static void AutoACPresentOverlayEditor(void) {
         weakScroll.userInteractionEnabled = on;
         [[UIImpactFeedbackGenerator new] impactOccurred];
     }] forControlEvents:UIControlEventValueChanged];
+    UIView *headTile = [[UIView alloc] init];   // biểu tượng của chức năng, nền xanh ngọc bo tròn
+    headTile.translatesAutoresizingMaskIntoConstraints = NO;
+    headTile.backgroundColor = UIColor.systemTealColor;
+    headTile.layer.cornerRadius = 9;
+    headTile.layer.cornerCurve = kCACornerCurveContinuous;
+    UIImageView *headIcon = [[UIImageView alloc] initWithImage:AutoACSymbolImage(@"slider.horizontal.below.rectangle", [UIImageSymbolConfiguration configurationWithPointSize:15 weight:UIImageSymbolWeightSemibold])];
+    headIcon.translatesAutoresizingMaskIntoConstraints = NO;
+    headIcon.tintColor = UIColor.whiteColor;
+    headIcon.contentMode = UIViewContentModeScaleAspectFit;
+    [headTile addSubview:headIcon];
+    [header addSubview:headTile];
     [header addSubview:headTitle]; [header addSubview:headSub]; [header addSubview:headSwitch];
     [holder addSubview:header];
     [NSLayoutConstraint activateConstraints:@[
@@ -9412,7 +9441,13 @@ static void AutoACPresentOverlayEditor(void) {
         [header.heightAnchor constraintEqualToConstant:56],
         [headSwitch.trailingAnchor constraintEqualToAnchor:header.trailingAnchor constant:-14],
         [headSwitch.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
-        [headTitle.leadingAnchor constraintEqualToAnchor:header.leadingAnchor constant:16],
+        [headTile.leadingAnchor constraintEqualToAnchor:header.leadingAnchor constant:14],
+        [headTile.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
+        [headTile.widthAnchor constraintEqualToConstant:30],
+        [headTile.heightAnchor constraintEqualToConstant:30],
+        [headIcon.centerXAnchor constraintEqualToAnchor:headTile.centerXAnchor],
+        [headIcon.centerYAnchor constraintEqualToAnchor:headTile.centerYAnchor],
+        [headTitle.leadingAnchor constraintEqualToAnchor:headTile.trailingAnchor constant:10],
         [headTitle.trailingAnchor constraintEqualToAnchor:headSwitch.leadingAnchor constant:-8],
         [headTitle.bottomAnchor constraintEqualToAnchor:header.centerYAnchor constant:1],
         [headSub.leadingAnchor constraintEqualToAnchor:headTitle.leadingAnchor],
@@ -15892,6 +15927,7 @@ static void AutoACLayoutNativeGlass(UIView *overlay) {
     NSUInteger gi = 0;
     for (NSValue *k in groups) {
         UIView *host = k.nonretainedObjectValue;
+        if (host == overlay && groups[k].count == 1 && ![k isEqual:bigKey]) continue;   // nút ⌄ đứng riêng: không bọc kính (tránh nhấp nháy góc trái)
         NSMutableArray<NSValue *> *rects = [NSMutableArray array];
         CGFloat alpha = 0;
         UIView *below = nil;
@@ -17303,6 +17339,12 @@ static void AutoACEnsureBottomRow(UIView *bar, BOOL alphaOnly) {
     if (freeTools) {   // vị trí tự do: từ mép trái trình phát đến sát cụm icon gốc cạnh nút toàn màn hình
         CGFloat minC = clockRight + size / 2.0;
         CGFloat maxC = MAX(anchorMid - step, minC);   // ô cuối: ngay sát cụm icon gốc, cùng bước gốc với hàng trên
+        CGFloat spanC = freeTools.count > 1 ? (CGFloat)(freeTools.count - 1) * step : 0;
+        CGFloat availC = maxC - minC;
+        if (spanC < availC) {   // ít icon: dồn sát nhau cùng bước với hàng trên, căn giữa, khung kính co theo số icon
+            minC += (availC - spanC) / 2.0;
+            maxC = minC + spanC;
+        }
         freeCenters = AutoACOverlayGridCenters(freeFracs, minC, maxC, step, size + 2.0, YES);
     }
     for (NSDictionary *tool in drawTools) {   // dàn từ trái sang phải theo thứ tự danh sách
