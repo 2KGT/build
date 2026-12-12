@@ -1,5 +1,5 @@
 # version: 3.7.1 | 2026-12-12 | tệp IPA xuất ra đặt tên theo tên app + version đọc trong IPA (<Tên app>_<version>.ipa) | 3.7.0: Bộ tweak = None → chỉ ký lại IPA (bỏ lựa chọn 'Chỉ ký lại IPA'); cần engine 2.6.0 (kiểm tra link IPA ở bước lập kế hoạch) | 3.6.3: chẩn đoán p12: báo kích thước/2 byte đầu để phân biệt sai mật khẩu và sai file; cắt khoảng trắng mật khẩu | 3.6.2: nhập p12 có dự phòng OpenSSL 3 (p12 mã hoá mới) và báo rõ mật khẩu sai | 3.6.1: giải mã secret chứng chỉ chịu được xuống dòng/khoảng trắng và báo rõ secret nào sai | 3.6.0: ↗️ Phát hành Release giống tweaks.yaml: bật = tạo/cập nhật GitHub Release trong repo lưu trữ (RELEASE_REPO, mặc định 2KGT/repo) bằng secret REPO_TOKEN; tắt = chỉ Artifact 14 ngày | cần package_engine.py >= 2.5.0
-name: Build Multi Mode Xcode IPA
+name: Build Multi Mode IPA Xcode
 
 # Tên mỗi lần chạy hiện rõ trong danh sách Actions (đỡ phải mở từng cái)
 run-name: ${{ contains(inputs.mode, 'Xcode') && format('🈸 Xcode {0} · {1}', inputs.xcode_project, inputs.sign) || format('💉 {0} → {1} · {2}', inputs.preset, inputs.output, inputs.sign) }}
