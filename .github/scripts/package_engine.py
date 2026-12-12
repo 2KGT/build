@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# version: 2.6.0 | 2026-12-12 | Bộ tweak = None (ô 2️⃣ trống) → chỉ ký lại IPA, không dừng nữa; kiểm tra link IPA (thiếu/hỏng thì dừng) ngay ở bước lập kế hoạch | 2.5.0: ô Bộ tweak dùng "None"; CLEAN_BUILD cho dự án tự biên dịch; ghi chú phát hành (NOTES → release_notes.md); lệnh notify gửi Telegram (tin + IPA/tệp dist/)
+# version: 2.6.1 | 2026-12-12 | IPA xuất ra tên <Tên app>_<version>.ipa (IPA_APP_NAME + APP_VERSION đọc từ Info.plist) | 2.6.0: Bộ tweak = None (ô 2️⃣ trống) → chỉ ký lại IPA, không dừng nữa; kiểm tra link IPA (thiếu/hỏng thì dừng) ngay ở bước lập kế hoạch | 2.5.0: ô Bộ tweak dùng "None"; CLEAN_BUILD cho dự án tự biên dịch; ghi chú phát hành (NOTES → release_notes.md); lệnh notify gửi Telegram (tin + IPA/tệp dist/)
 # .github/scripts/package_engine.py
 """
 ĐỘNG CƠ ĐÓNG GÓI – thay cho main.yml + cyan_ts.yml + ipa.yml (+ _build_tweaks.yml đã mất)
@@ -51,7 +51,7 @@ Kiểm soát lỗi: tweak BÊN THỨ BA (catalog, link) build lỗi → bỏ qua
 
 Biến môi trường: TOKENS EXCLUDE IPA_URL APP_NAME BUNDLE_ID CYAN_FLAGS OUT_IPA OUT_CYAN OUT_TF OUT_DEB
                  SIGN_MODE OPTIONS PRESET NO_PRESET STRICT ENTITLEMENTS HAS_CERT SIGN_IDENTITY SIGN_KEYCHAIN SIGN_PROFILE
-                 APP_VERSION IPA_PATH THEOS GITHUB_REPOSITORY GITHUB_RUN_NUMBER BUILD_ENGINE
+                 APP_VERSION IPA_APP_NAME IPA_PATH THEOS GITHUB_REPOSITORY GITHUB_RUN_NUMBER BUILD_ENGINE
                  MODE XCODE_PROJECT OUTPUT CI_CACHE VER_TYPE CLEAN_BUILD NOTES
                  TELEGRAM_TOKEN TELEGRAM_TO JOB_STATUS SEND_FILES RELEASE_URL RELEASE_NAME RELEASE_DRAFT
 """
@@ -67,7 +67,7 @@ import subprocess
 import sys
 import tempfile
 
-__version__ = "2.6.0"   # workflow Package.yml kiểm tra dòng này (REQUIRES_ENGINE)
+__version__ = "2.6.1"   # workflow Package.yml kiểm tra dòng này (REQUIRES_ENGINE)
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 CATALOG_PATH = os.environ.get("CATALOG_PATH") or os.path.join(SCRIPT_DIR, "..", "tweaks.catalog.json")
@@ -984,10 +984,10 @@ def cyan_flag_args(raw):
 def cmd_make():
     manifest = load_manifest()
     os.makedirs(DIST, exist_ok=True)
-    base = safe_name(env("APP_NAME"), "Tweaks")
+    base = safe_name(env("APP_NAME") or env("IPA_APP_NAME"), "Tweaks")
     ver = safe_name(env("APP_VERSION"), "") if env("APP_VERSION") else ""
     run_no = env("GITHUB_RUN_NUMBER", "0")
-    tag = (f"_{ver}" if ver else "") + f"_run{run_no}"
+    tag = f"_{ver}" if ver else ""
     files = [m["path"] for m in manifest]
     made = []
 
@@ -995,7 +995,7 @@ def cmd_make():
                 (["-b", env("BUNDLE_ID")] if env("BUNDLE_ID").strip() else [])
 
     if flag("OUT_IPA"):
-        out = os.path.join(DIST, f"{base}{tag}.ipa")
+        out = os.path.join(DIST, f"{base}{tag}.ipa")      # vd YouTube_20.10.4.ipa
         if files:
             run(["cyan", "-i", env("IPA_PATH") or "app.ipa", "-o", out] + cyan_flag_args(env("CYAN_FLAGS")) + files + name_args)
         else:                                   # token 'none': giữ nguyên IPA, chỉ ký lại
@@ -1051,7 +1051,7 @@ def cmd_make():
     if not made:
         die("Không tạo được đầu ra nào.")
     write_notes()
-    set_output("release_name", f"{env('APP_NAME').strip() or 'Tweaks'} ({run_no})")
+    set_output("release_name", f"{env('APP_NAME').strip() or env('IPA_APP_NAME').strip() or 'Tweaks'} ({run_no})")
     lines = ["## 📦 Đầu ra", "", "| Tệp | Dung lượng |", "|-----|-----------|"]
     for p in made:
         lines.append(f"| `{os.path.basename(p)}` | {os.path.getsize(p) / 1048576:.1f} MB |")
