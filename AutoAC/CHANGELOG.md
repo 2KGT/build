@@ -5,17 +5,20 @@
 - Yêu cầu iOS 14.0 trở lên.
 - Xóa phiên bản cũ trước khi cài đặt bản mới này.
 
-## [2.1.186] — 2026-12-12 23:26 (GMT+7)
+## [2.1.186] — 2026-12-13 00:28 (GMT+7)
 
 - **Cấp độ:** giữ nguyên version 2.1.186 (build lại)
-- **Build:** [#194](https://github.com/2KGT/build/actions/runs/48997036193) · macOS · commit `3b0d0b3` · bởi @2KGT
-- **Gói:** `com.kyic.autoac_2.1.186_iphoneos-arm64.deb` (519.5 KB, sha256 `66b4bf0f36ef…`)
-- **Nhật ký:** 28 cảnh báo, 0 lỗi, 84 giây
+- **Build:** [#195](https://github.com/2KGT/build/actions/runs/49003718628) · macOS · commit `1465d5e` · bởi @2KGT
+- **Gói:** `com.kyic.autoac_2.1.186_iphoneos-arm64.deb` (517.4 KB, sha256 `95b58d958194…`)
+- **Nhật ký:** 28 cảnh báo, 0 lỗi, 35 giây
 - **YouTube X** (https://github.com/PoomSmart/YouTube-X @ `9a8e60a`): v1.7.24 · MIT — không đổi so với lần build trước
 - **NoYTPremium** (https://github.com/PoomSmart/NoYTPremium @ `0ae2f17`): v1.0.7 · MIT — không đổi so với lần build trước
 
 ### Thay đổi
-- `3b0d0b3a0` Add files via upload
+- `1465d5e3f` Add files via upload
+- `28df9a4e2` Add files via upload
+- `d6128796b` Add files via upload
+- `da7a6e72f` Add files via upload
 
 ## [2.1.185] — 2026-12-12 10:18 (GMT+7)
 
