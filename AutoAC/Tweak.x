@@ -24,7 +24,7 @@ static void AutoACDumpTree(UIView *root, UIView *rel, int depth, int maxDepth, N
 #import "BuildInfo.h"
 #endif
 #ifndef TWEAK_BUILD_VERSION
-#define TWEAK_BUILD_VERSION @"2.1.188"
+#define TWEAK_BUILD_VERSION @"2.1.189"
 #endif
 #ifndef TWEAK_UPSTREAM_COUNT
 #define TWEAK_UPSTREAM_COUNT 0
@@ -9403,7 +9403,9 @@ static void AutoACPresentOverlayEditor(void) {
     headTitle.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
     UILabel *headSub = [[UILabel alloc] init];
     headSub.translatesAutoresizingMaskIntoConstraints = NO;
-    headSub.text = AutoACT(@"Tắt để dùng nút mặc định của YouTube");
+    headSub.text = AutoACT(@"Tắt = dùng nút gốc YouTube");
+    headSub.adjustsFontSizeToFitWidth = YES;
+    headSub.minimumScaleFactor = 0.8;
     headSub.font = [UIFont systemFontOfSize:12];
     headSub.textColor = UIColor.secondaryLabelColor;
     UISwitch *headSwitch = [[UISwitch alloc] init];
@@ -9423,12 +9425,12 @@ static void AutoACPresentOverlayEditor(void) {
     }] forControlEvents:UIControlEventValueChanged];
     UIView *headTile = [[UIView alloc] init];   // biểu tượng của chức năng, nền xanh ngọc bo tròn
     headTile.translatesAutoresizingMaskIntoConstraints = NO;
-    headTile.backgroundColor = UIColor.systemTealColor;
+    headTile.backgroundColor = [UIColor.systemTealColor colorWithAlphaComponent:0.16];
     headTile.layer.cornerRadius = 9;
     headTile.layer.cornerCurve = kCACornerCurveContinuous;
     UIImageView *headIcon = [[UIImageView alloc] initWithImage:AutoACSymbolImage(@"slider.horizontal.below.rectangle", [UIImageSymbolConfiguration configurationWithPointSize:15 weight:UIImageSymbolWeightSemibold])];
     headIcon.translatesAutoresizingMaskIntoConstraints = NO;
-    headIcon.tintColor = UIColor.whiteColor;
+    headIcon.tintColor = [UIColor.systemTealColor colorWithAlphaComponent:0.85];
     headIcon.contentMode = UIViewContentModeScaleAspectFit;
     [headTile addSubview:headIcon];
     [header addSubview:headTile];
@@ -9529,11 +9531,15 @@ static NSString *ACGTabDisplayName(NSDictionary *entry) {
 static const CGFloat kTabRowPitch = 53.0, kTabChipHeight = 45.0, kTabStripPad = 10.0;   // nút cao 54 (icon 32 + tên), cách hàng 8; khung chừa đều 10pt bốn phía
 
 // Số nút mỗi hàng (ít nhất 6, nhiều hơn khi màn hình rộng), bề rộng nút và khoảng cách giữa các nút (dải tự xuống hàng khi nhiều tab)
+static CGFloat gTabSideMargin = 12.0;   // lề ngang từ mép dải đến mép nút: vòng icon (32pt, căn giữa nút) cách mép ~12pt như lề trên
+
 static void ACGTabMetrics(CGFloat boardWidth, NSInteger *perRow, CGFloat *gap, CGFloat *chipWidth) {
-    CGFloat inner = boardWidth - 24.0, g = 4.0;
-    (void)g;
+    CGFloat inner = boardWidth - 24.0;
     NSInteger n = MAX(6, (NSInteger)floor(inner / 52.0));   // ít nhất 6 nút mỗi hàng, dàn đều sát mép trái và mép phải của dải
     CGFloat w = MIN(MAX(floor(inner / n), 30.0), 64.0);
+    gTabSideMargin = MAX(12.0 - (w - 32.0) / 2.0, 0.0);   // nút rộng thì lùi ra mép: vòng icon luôn cách mép đều ~12pt hai bên
+    inner = boardWidth - 2.0 * gTabSideMargin;
+    w = MIN(w, floor(inner / n));
     CGFloat spread = n > 1 ? (inner - n * w) / (n - 1) : 0;
     if (perRow) *perRow = n;
     if (gap) *gap = MAX(spread, 0.0);
@@ -10011,7 +10017,7 @@ static const CGFloat kTabSettingRow = 52.0;
 - (CGPoint)slotOrigin:(NSInteger)slot strip:(NSInteger)s perRow:(NSInteger)perRow gap:(CGFloat)gap chipWidth:(CGFloat)chipWidth {
     CGFloat top = CGRectGetMinY(self.strips[(NSUInteger)s].frame) + kTabStripPad;
     NSInteger row = slot / perRow, col = slot % perRow;
-    return CGPointMake(12 + col * (chipWidth + gap), top + row * kTabRowPitch);
+    return CGPointMake(gTabSideMargin + col * (chipWidth + gap), top + row * kTabRowPitch);
 }
 
 - (void)placeChip:(AutoACOverlayChip *)chip frame:(CGRect)frame animated:(BOOL)animated {
@@ -17339,13 +17345,15 @@ static void AutoACEnsureBottomRow(UIView *bar, BOOL alphaOnly) {
     if (freeTools) {   // vị trí tự do: từ mép trái trình phát đến sát cụm icon gốc cạnh nút toàn màn hình
         CGFloat minC = clockRight + size / 2.0;
         CGFloat maxC = MAX(anchorMid - step, minC);   // ô cuối: ngay sát cụm icon gốc, cùng bước gốc với hàng trên
-        CGFloat spanC = freeTools.count > 1 ? (CGFloat)(freeTools.count - 1) * step : 0;
+        CGFloat gapStep = step + 6.0;   // thoáng như khoảng cách giữa 📽️ (chiếu) và CC của cụm icon gốc
+        CGFloat spanC = freeTools.count > 1 ? (CGFloat)(freeTools.count - 1) * gapStep : 0;
         CGFloat availC = maxC - minC;
-        if (spanC < availC) {   // ít icon: dồn sát nhau cùng bước với hàng trên, căn giữa, khung kính co theo số icon
-            minC += (availC - spanC) / 2.0;
+        if (spanC < availC) {   // ít icon: khung co theo số icon, căn giữa trình phát (kẹp trong vùng trống)
+            CGFloat mid = MIN(MAX(hostW / 2.0, minC + spanC / 2.0), maxC - spanC / 2.0);
+            minC = mid - spanC / 2.0;
             maxC = minC + spanC;
         }
-        freeCenters = AutoACOverlayGridCenters(freeFracs, minC, maxC, step, size + 2.0, YES);
+        freeCenters = AutoACOverlayGridCenters(freeFracs, minC, maxC, gapStep, size + 2.0, YES);
     }
     for (NSDictionary *tool in drawTools) {   // dàn từ trái sang phải theo thứ tự danh sách
         NSString *title = tool[@"title"];
@@ -19062,6 +19070,7 @@ static NSDictionary<NSString *, NSString *> *AutoACEnglishTable(void) {
         @"Sao chép dịch: nhấn giữ một bình luận hoặc tiêu đề video để sao chép, dịch (chạm: ngôn ngữ thiết bị, nhấn giữ: chọn ngôn ngữ) hoặc dịch rồi sao chép.": @"Copy translation: long-press a comment or the video title to copy, translate (tap: device language, long-press: pick a language) or translate and copy, or open the channel.",
         @"Dịch ngôn ngữ": @"Translate language",
         @"Overlay AutoAC": @"AutoAC overlay",
+        @"Tắt = dùng nút gốc YouTube": @"Off = YouTube's own buttons",
         @"Tắt để dùng nút mặc định của YouTube": @"Turn off to use YouTube's default buttons",
         @"Gộp Overlay trên vào thanh gốc": @"Merge top Overlay into native bar",
         @"Cùng hàng cast, CC, ⚙️": @"Same row as cast, CC, ⚙️",
