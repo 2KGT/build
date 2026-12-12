@@ -744,3 +744,4 @@
 "Đặt các nút Overlay hàng trên nằm cùng hàng với thanh nút gốc của YouTube (cast, CC, cài đặt), bọc chung một viên kính lỏng. Tắt thì Overlay hàng trên nằm riêng bên dưới thanh gốc." = "Place the top Overlay buttons on the same row as YouTube's native button bar (cast, CC, settings), wrapped in one Liquid Glass pill. When off, the top Overlay row sits on its own below the native bar.";
 "Overlay AutoAC" = "AutoAC overlay";
 "Tắt để dùng nút mặc định của YouTube" = "Turn off to use YouTube's default buttons";
+"Tắt = dùng nút gốc YouTube" = "Off = YouTube's own buttons";
