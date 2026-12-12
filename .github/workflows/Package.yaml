@@ -1,0 +1,647 @@
+# version: 3.7.0 | 2026-12-12 | Bộ tweak = None → chỉ ký lại IPA (bỏ lựa chọn 'Chỉ ký lại IPA'); cần engine 2.6.0 (kiểm tra link IPA ở bước lập kế hoạch) | 3.6.3: chẩn đoán p12: báo kích thước/2 byte đầu để phân biệt sai mật khẩu và sai file; cắt khoảng trắng mật khẩu | 3.6.2: nhập p12 có dự phòng OpenSSL 3 (p12 mã hoá mới) và báo rõ mật khẩu sai | 3.6.1: giải mã secret chứng chỉ chịu được xuống dòng/khoảng trắng và báo rõ secret nào sai | 3.6.0: ↗️ Phát hành Release giống tweaks.yaml: bật = tạo/cập nhật GitHub Release trong repo lưu trữ (RELEASE_REPO, mặc định 2KGT/repo) bằng secret REPO_TOKEN; tắt = chỉ Artifact 14 ngày | cần package_engine.py >= 2.5.0
+name: Build Multi Mode IPA
+
+# Tên mỗi lần chạy hiện rõ trong danh sách Actions (đỡ phải mở từng cái)
+run-name: ${{ contains(inputs.mode, 'Xcode') && format('🈸 Xcode {0} · {1}', inputs.xcode_project, inputs.sign) || format('💉 {0} → {1} · {2}', inputs.preset, inputs.output, inputs.sign) }}
+
+# ┌─ BẢNG CẤU HÌNH (đúng thứ tự hiển thị trên GitHub) ──────────────────────────
+# │ 🔀 Chức năng      Build Xcode IPA · Tiêm Tweak IPA
+# │   (GitHub không cho ẩn ô theo lựa chọn → ô sai chức năng bị chặn ở Lập kế hoạch,
+# │    báo đúng ô nào, chưa tốn phút macOS)
+# │
+# │ ── Chỉ Build Xcode ──
+# │ 🆙 Nâng version   Patch (mặc định) · Minor · Major · Giữ nguyên — như tweaks.yml.
+# │                   Ghi bản mới vào file khai ở xcode.json → build → xong thì commit [skip ci].
+# │                   Build lỗi thì không commit. Chức năng Tiêm Tweak: để mặc định.
+# │ 🈸 Dự án Xcode    thư mục có xcode.json + ci/build.sh (vd Zontainer/). Dự án mới: thêm
+# │                   tên vào options của input 'xcode_project'.
+# │
+# │ ── Chỉ Tiêm Tweak (Build Xcode: để mặc định) ──
+# │ ☑️ Bộ tweak       None = KHÔNG tiêm tweak, chỉ ký lại IPA (cần chọn Ký) · một dự án của bạn → repo:Tên · Tự chọn = chỉ dùng ô 2️⃣
+# │ 1️⃣ Link IPA       IPA đã giải mã (decrypt); chỉ cần khi Đầu ra có IPA
+# │ 2️⃣ Thêm/bớt       cách nhau dấu cách:
+# │                     ryd youpip        thêm tweak trong tweaks.catalog.json
+# │                     preset:video      thêm cả gói (video · ui · khac) · preset:youmod = YouMod đầy đủ
+# │                     -volboost         BỚT một tweak khỏi bộ đã chọn
+# │                     repo:YouMod       .deb tweaks.yml đã build (chưa có thì tự biên dịch)
+# │                     https://…/x.deb   link .deb / .dylib / .zip
+# │                     file:debs/x.deb   file nằm sẵn trong repo
+# │                     none              (Bộ tweak = None hoặc Tự chọn) không tiêm gì, chỉ ký lại IPA
+# │ 3️⃣ Tuỳ chọn khác  name="YouTube Plus"  đổi tên app hiển thị
+# │                   bundle=com.x.y       đổi bundle ID (cài song song bản gốc)
+# │                   flags=-uwe           cờ cyan khi tiêm (mặc định -uwe)
+# │                   ent=path/ent.plist   entitlements cho Ký giả (ldid)
+# │                   strict=1             tweak bên thứ ba lỗi → dừng (mặc định: bỏ qua, báo)
+# │ 4️⃣ Đầu ra         IPA · .cyan · TrollFools · DEB + dylib · Tất cả (Build Xcode: để IPA)
+# │
+# │ ── Dùng chung ──
+# │ 5️⃣ Ký             Không ký · Ký giả (ldid: TrollStore/TrollFools/jailbreak) ·
+# │                   Ký chứng chỉ (p12: sideload; cần SIGN_P12_BASE64, SIGN_P12_PASSWORD, SIGN_PROFILE_BASE64)
+# │ 🔐 Link zip cert  (tuỳ chọn, chỉ khi Ký chứng chỉ) zip chứa 3 file: .p12 · .mobileprovision · .txt (mật khẩu).
+# │                   Để trống = dùng 3 secret SIGN_P12_BASE64 / SIGN_P12_PASSWORD / SIGN_PROFILE_BASE64.
+# │ ↗️ Phát hành Release  bật = GitHub Release trong repo lưu trữ khác (2KGT/repo → 2kgt.github.io), như tweaks.yaml;
+# │                   cần secret REPO_TOKEN (PAT quyền Contents: Read and write vào repo đó).
+# │                   Tag: <dự án>-v<phiên bản> (Build Xcode) · ipa-run<số> (Tiêm Tweak). Build lại cùng tag → cập nhật Release cũ.
+# │                   Tắt (mặc định) = không phát hành, chỉ có Artifact 14 ngày trong Actions để tải thử.
+# │ ▶️ Chỉ xem kế hoạch  chỉ chạy Lập kế hoạch (Ubuntu): kiểm ô, in kế hoạch; không build/Release/commit
+# │ ⬆️ Gửi Telegram    luôn gửi tin trạng thái; bật = gửi kèm tệp (≤ 50MB). Cần TELEGRAM_TOKEN, TELEGRAM_TO
+# │ 🚮 Dọn: sạch trước khi build  Tiêm Tweak: make clean dự án tự biên dịch · Build Xcode: bỏ cache biên dịch
+# │ 🚮 Dọn: ghost submodule theos / commit + runs & cache — chạy clean.py sau khi đóng gói thành công.
+# │      ⚠️ "commit + runs & cache" reset lịch sử commit (force push main), xoá MỌI run (kèm artifact
+# │      tweak-release-* → repo:Tên sẽ tự biên dịch lại) và MỌI cache (lần build sau chậm hơn).
+# │ 🔄 Thời gian chờ trước khi dọn (giây)
+# │ #️⃣ Release notes + Commit changes  nội dung Release, thân commit nâng version, tin Telegram;
+# │      ngăn dòng bằng ; hoặc \n. Trống = "Build tự động #số".
+# └─────────────────────────────────────────────────────────────────────────────
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: '🔀 Chức năng'
+        type: choice
+        default: 'Tiêm Tweak IPA'
+        options: [ 'Build Xcode IPA', 'Tiêm Tweak IPA' ]
+      ver_type:
+        description: '🆙 Nâng version (Build Xcode)'
+        type: choice
+        default: 'Patch (Vá lỗi)'
+        options: [ 'Patch (Vá lỗi)', 'Minor (Tính năng)', 'Major (Đại tu)', 'Giữ nguyên' ]
+      xcode_project:
+        description: '🈸 Dự án Xcode (Build Xcode)'
+        type: choice
+        default: '(không dùng)'
+        options: [ '(không dùng)', 'Zontainer' ]
+      preset:
+        description: '☑️ Bộ tweak (None = chỉ ký IPA)'
+        type: choice
+        default: 'None'
+        options: [ 'None', 'AutoAC', 'BiliBili', 'Facebook', 'Liquid', 'Twitter', 'Tự chọn' ]
+      ipa_url:
+        description: '1️⃣ Link IPA Decrypt (Trực tiếp)'
+        required: false
+        type: string
+      extra:
+        description: '2️⃣ Thêm / bớt tweak'
+        required: false
+        type: string
+      options:
+        description: '3️⃣ Tuỳ chọn khác (Tweak)'
+        required: false
+        type: string
+      output:
+        description: '4️⃣ Đầu ra (Xcode luôn là IPA)'
+        type: choice
+        default: 'IPA'
+        options: [ 'IPA', '.cyan', 'TrollFools', 'DEB + dylib', 'Tất cả' ]
+      sign:
+        description: '5️⃣ Ký tuỳ chọn (Cả hai chức năng)'
+        type: choice
+        default: 'Không ký'
+        options: [ 'Không ký', 'Ký giả (ldid)', 'Ký chứng chỉ (p12)' ]
+      cert_url:
+        description: '🔐 Link zip chứng chỉ (Trực tiếp)'
+        required: false
+        type: string
+
+      release:
+        description: '↗️ Phát hành Release'
+        type: boolean
+        default: false
+      dry_run:
+        description: '▶️ Chỉ xem kế hoạch'
+        type: boolean
+        default: false
+      send_tg:
+        description: '⬆️ Gửi file đến bot Telegram'
+        type: boolean
+        default: true
+
+      clean_build:
+        description: '🚮 Dọn: sạch trước khi build'
+        type: boolean
+        default: false
+      run_clean_theos:
+        description: '🚮 Dọn: ghost submodule theos'
+        type: boolean
+        default: false
+      run_clean_logs:
+        description: '🚮 Dọn: commit + runs & cache'
+        type: boolean
+        default: false
+      clean_delay_seconds:
+        description: '🔄 Waiting time to clean (s)'
+        type: number
+        default: 90
+
+      notes:
+        description: '#️⃣ Release notes + Commit changes'
+        required: false
+        type: string
+
+env:
+  RELEASE_REPO: 2KGT/repo      # repo lưu trữ nhận Release (repo của 2kgt.github.io)
+
+concurrency:
+  group: package-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # ════════════════════════════════════════════════════════════════
+  # JOB 1 — PLAN (Ubuntu): kiểm tra mọi thứ TRƯỚC khi tốn phút macOS
+  # ════════════════════════════════════════════════════════════════
+  plan:
+    name: 🗺️ Lập kế hoạch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read       # hỏi xem repo:<Dự án> đã có artifact chưa
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      runner: ${{ steps.plan.outputs.runner }}
+      xcode_version: ${{ steps.plan.outputs.xcode_version }}
+      needs_go: ${{ steps.plan.outputs.needs_go }}
+      count: ${{ steps.plan.outputs.count }}
+      needs_theos: ${{ steps.plan.outputs.needs_theos }}
+      needs_cyan: ${{ steps.plan.outputs.needs_cyan }}
+      needs_ldid: ${{ steps.plan.outputs.needs_ldid }}
+      needs_dpkg: ${{ steps.plan.outputs.needs_dpkg }}
+      needs_fastlane: ${{ steps.plan.outputs.needs_fastlane }}
+    env:
+      PKG_WORKFLOW_VERSION: '3.7.0'
+      REQUIRES_ENGINE: '2.6.0'      # package_engine.py phải từ bản này trở lên
+      MODE: ${{ contains(inputs.mode, 'Xcode') && 'xcode' || 'tweak' }}
+      XCODE_PROJECT: ${{ inputs.xcode_project }}
+      VER_TYPE: ${{ inputs.ver_type }}
+      OUTPUT: ${{ inputs.output }}
+      TOKENS: ${{ inputs.extra }}
+      PRESET: ${{ inputs.preset }}
+      OPTIONS: ${{ inputs.options }}
+      IPA_URL: ${{ inputs.ipa_url != '' && 'set' || '' }}   # plan chỉ cần biết có hay chưa
+      OUT_IPA: ${{ inputs.output == 'IPA' || inputs.output == 'Tất cả' }}
+      OUT_CYAN: ${{ inputs.output == '.cyan' || inputs.output == 'Tất cả' }}
+      OUT_TF: ${{ inputs.output == 'TrollFools' || inputs.output == 'Tất cả' }}
+      OUT_DEB: ${{ inputs.output == 'DEB + dylib' || inputs.output == 'Tất cả' }}
+      SIGN_MODE: ${{ inputs.sign == 'Ký giả (ldid)' && 'fake' || inputs.sign == 'Ký chứng chỉ (p12)' && 'cert' || 'none' }}
+      HAS_CERT: ${{ inputs.cert_url != '' || (secrets.SIGN_P12_BASE64 != '' && secrets.SIGN_P12_PASSWORD != '' && secrets.SIGN_PROFILE_BASE64 != '') }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: 📥 Checkout
+        uses: actions/checkout@v4
+
+      - name: 🔤 Chuẩn hoá tên package_engine.py
+        run: |
+          # App trên điện thoại có thể lưu file thành "package engine.py" hoặc "package-engine.py".
+          # Nếu thiếu tên đúng thì dùng bản lưu sai tên cho lần chạy này và nhắc bạn đổi tên trong repo.
+          cd .github/scripts
+          if [ ! -f package_engine.py ]; then
+            for alt in "package engine.py" "package-engine.py"; do
+              if [ -f "$alt" ]; then
+                cp "$alt" package_engine.py
+                echo "::warning::Đang dùng file '$alt'. Hãy đổi tên nó thành package_engine.py (gạch dưới) trong repo."
+                break
+              fi
+            done
+          fi
+
+      - name: 🚀 Kiểm tra secret phát hành
+        if: inputs.release
+        env:
+          HAS_REPO_TOKEN: ${{ secrets.REPO_TOKEN != '' }}
+        run: |
+          if [ "$HAS_REPO_TOKEN" != "true" ]; then
+            echo "::error::Phát hành Release cần secret REPO_TOKEN (PAT có quyền Contents: Read and write vào ${RELEASE_REPO}). Thêm ở Settings → Secrets and variables → Actions, hoặc tắt ô ↗️ Phát hành Release."; exit 1
+          fi
+          echo "✅ Sẽ phát hành vào ${RELEASE_REPO}"
+
+      - name: 🧩 Kiểm tra phiên bản tương thích
+        run: |
+          if [ ! -f .github/scripts/package_engine.py ]; then
+            echo "::error::Không thấy .github/scripts/package_engine.py. Tên file phải đúng là package_engine.py (dấu gạch dưới _, không phải gạch ngang hay dấu cách) và nằm trong .github/scripts/."
+            echo "Các file hiện có trong .github/scripts/:"; ls -1 .github/scripts
+            exit 1
+          fi
+          ENGINE_VER=$(sed -n 's/^__version__ *= *"\([^"]*\)".*/\1/p' .github/scripts/package_engine.py | head -1)
+          if [ -z "$ENGINE_VER" ]; then
+            echo "::error::scripts/package_engine.py chưa có số phiên bản (bản quá cũ). Workflow $PKG_WORKFLOW_VERSION cần engine >= $REQUIRES_ENGINE — hãy thay file này."
+            exit 1
+          fi
+          LOWEST=$(printf '%s\n%s\n' "$REQUIRES_ENGINE" "$ENGINE_VER" | sort -V | head -1)
+          if [ "$LOWEST" != "$REQUIRES_ENGINE" ]; then
+            echo "::error::package_engine.py $ENGINE_VER quá cũ. Workflow $PKG_WORKFLOW_VERSION cần >= $REQUIRES_ENGINE — hãy thay file này."
+            exit 1
+          fi
+          echo "✅ Workflow $PKG_WORKFLOW_VERSION · engine $ENGINE_VER (cần >= $REQUIRES_ENGINE)"
+
+      - name: 🗺️ Mở rộng & kiểm tra (package_engine.py plan)
+        id: plan
+        run: python3 .github/scripts/package_engine.py plan
+
+  # ════════════════════════════════════════════════════════════════
+  # JOB 2 — PACKAGE (macOS): 💉 gom tweak → ký → đầu ra → ký IPA → Release
+  #                          🛠️ build Xcode → IPA → ký IPA → Release
+  # ════════════════════════════════════════════════════════════════
+  package:
+    name: ${{ needs.plan.outputs.mode == 'xcode' && '🛠️ Build Xcode' || '🔨 Đóng gói' }}
+    needs: plan
+    if: ${{ !inputs.dry_run }}
+    runs-on: ${{ needs.plan.outputs.runner }}   # 💉 macos-latest · 🛠️ theo <Dự án>/xcode.json
+    timeout-minutes: 90
+    permissions:
+      contents: write     # tạo Release
+      actions: read       # repo:<Dự án> đọc artifact của tweaks.yml
+    env:
+      MODE: ${{ needs.plan.outputs.mode }}
+      XCODE_PROJECT: ${{ inputs.xcode_project }}
+      VER_TYPE: ${{ inputs.ver_type }}
+      CLEAN_BUILD: ${{ inputs.clean_build }}
+      NOTES: ${{ inputs.notes }}
+      TOKENS: ${{ inputs.extra }}
+      PRESET: ${{ inputs.preset }}
+      OPTIONS: ${{ inputs.options }}
+      IPA_URL: ${{ inputs.ipa_url }}
+      OUT_IPA: ${{ inputs.output == 'IPA' || inputs.output == 'Tất cả' }}
+      OUT_CYAN: ${{ inputs.output == '.cyan' || inputs.output == 'Tất cả' }}
+      OUT_TF: ${{ inputs.output == 'TrollFools' || inputs.output == 'Tất cả' }}
+      OUT_DEB: ${{ inputs.output == 'DEB + dylib' || inputs.output == 'Tất cả' }}
+      SIGN_MODE: ${{ inputs.sign == 'Ký giả (ldid)' && 'fake' || inputs.sign == 'Ký chứng chỉ (p12)' && 'cert' || 'none' }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: 📥 Checkout
+        uses: actions/checkout@v4
+
+      - name: 🔤 Chuẩn hoá tên package_engine.py
+        run: |
+          # App trên điện thoại có thể lưu file thành "package engine.py" hoặc "package-engine.py".
+          # Nếu thiếu tên đúng thì dùng bản lưu sai tên cho lần chạy này và nhắc bạn đổi tên trong repo.
+          cd .github/scripts
+          if [ ! -f package_engine.py ]; then
+            for alt in "package engine.py" "package-engine.py"; do
+              if [ -f "$alt" ]; then
+                cp "$alt" package_engine.py
+                echo "::warning::Đang dùng file '$alt'. Hãy đổi tên nó thành package_engine.py (gạch dưới) trong repo."
+                break
+              fi
+            done
+          fi
+
+      - name: 🙈 Ẩn link IPA khỏi log
+        uses: levibostian/action-hide-sensitive-inputs@v1
+        with:
+          exclude_inputs: mode,ver_type,xcode_project,preset,extra,options,output,sign,release,dry_run,send_tg,clean_build,run_clean_theos,run_clean_logs,clean_delay_seconds,notes
+
+      # ── Công cụ: chỉ cài thứ kế hoạch thật sự cần ──────────────────────
+      - name: 🛠️ Cài make · ldid
+        if: needs.plan.outputs.needs_ldid == 'true'
+        run: |
+          brew install make ldid
+          # Theos cần GNU make 4+; macOS chỉ có 3.81 nên đưa gnubin lên đầu PATH
+          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+
+      - name: 🛠️ Cài dpkg
+        if: needs.plan.outputs.needs_dpkg == 'true'
+        run: brew install dpkg
+
+      - name: 🛠️ Cài cyan (pyzule-rw)
+        if: needs.plan.outputs.needs_cyan == 'true'
+        run: pipx install --force https://github.com/asdfzxcvbn/pyzule-rw/archive/main.zip
+
+      - name: 🛠️ Cài fastlane (ký lại IPA bằng chứng chỉ)
+        if: needs.plan.outputs.needs_fastlane == 'true'
+        run: command -v fastlane > /dev/null || brew install fastlane
+
+      # ── Theos: chỉ khi có tweak build từ source / tự biên dịch ─────────
+      - name: 🧱 Lấy commit Theos
+        if: needs.plan.outputs.needs_theos == 'true'
+        run: echo "THEOS_COMMIT=$(git ls-remote https://github.com/theos/theos HEAD | awk '{print substr($1,1,7)}')" >> "$GITHUB_ENV"
+
+      - name: 🧱 Cache Theos
+        id: cache-theos
+        if: needs.plan.outputs.needs_theos == 'true'
+        uses: actions/cache@v5
+        with:
+          path: theos
+          key: 18.6-SDK-${{ env.THEOS_COMMIT }}
+
+      - name: 🧱 Setup Theos (cache miss)
+        if: needs.plan.outputs.needs_theos == 'true' && steps.cache-theos.outputs.cache-hit != 'true'
+        run: |
+          git clone --quiet --depth=1 --recurse-submodules https://github.com/theos/theos.git
+          git clone --quiet --depth=1 -n --filter=tree:0 https://github.com/Tonwalter888/iOS-SDKs.git
+          cd iOS-SDKs
+          git sparse-checkout set --no-cone iPhoneOS18.6.sdk
+          git checkout --quiet
+          mv *.sdk "${GITHUB_WORKSPACE}/theos/sdks"
+
+      - name: 🧱 Hoàn tất môi trường Theos
+        if: needs.plan.outputs.needs_theos == 'true'
+        run: |
+          echo "THEOS=${GITHUB_WORKSPACE}/theos" >> "$GITHUB_ENV"
+          sed -i '' 's/od -c "$i" | head/od -c "$i" 2>\/dev\/null | head/g' "${GITHUB_WORKSPACE}/theos/bin/convert_xml_plist.sh" || true
+          curl -fL --silent --show-error -o /usr/local/bin/tbd "https://github.com/inoahdev/tbd/releases/download/2.2/tbd-mac"
+          chmod +x /usr/local/bin/tbd
+
+      # ── Chứng chỉ (chỉ khi Ký chứng chỉ) ───────────────────────────────
+      - name: 🔐 Nhập chứng chỉ ký vào keychain tạm
+        if: env.SIGN_MODE == 'cert'
+        env:
+          P12_B64: ${{ secrets.SIGN_P12_BASE64 }}
+          P12_PASS: ${{ secrets.SIGN_P12_PASSWORD }}
+          PROFILE_B64: ${{ secrets.SIGN_PROFILE_BASE64 }}
+          CERT_URL: ${{ inputs.cert_url }}
+        run: |
+          set -euo pipefail
+          KC="$RUNNER_TEMP/pkg-sign.keychain-db"
+          KC_PASS=$(uuidgen)
+          echo "::add-mask::$KC_PASS"
+          if [ -n "$CERT_URL" ]; then
+            # Link zip: 1 file .p12 + 1 file .mobileprovision + 1 file .txt (mật khẩu)
+            CD="$RUNNER_TEMP/certzip"; rm -rf "$CD"; mkdir -p "$CD"
+            curl -fL --retry 3 --silent --show-error -o "$CD/cert.zip" "$CERT_URL"
+            unzip -q -o "$CD/cert.zip" -d "$CD/x" || { echo "::error::Link cert không phải file zip hợp lệ."; exit 1; }
+            P12=$(find "$CD/x" -type f -iname '*.p12' ! -path '*__MACOSX*' | head -1)
+            PROV=$(find "$CD/x" -type f -iname '*.mobileprovision' ! -path '*__MACOSX*' | head -1)
+            TXT=$(find "$CD/x" -type f -iname '*.txt' ! -path '*__MACOSX*' | head -1)
+            [ -n "$P12" ] && [ -n "$PROV" ] && [ -n "$TXT" ] || { echo "::error::Zip cần đủ 3 file: .p12, .mobileprovision, .txt (mật khẩu)."; exit 1; }
+            P12_PASS=$(tr -d '\r\n' < "$TXT")
+            echo "::add-mask::$P12_PASS"
+            cp "$P12" "$RUNNER_TEMP/cert.p12"
+            cp "$PROV" "$RUNNER_TEMP/profile.mobileprovision"
+            rm -rf "$CD"
+          else
+            # Bỏ khoảng trắng/xuống dòng/tiền tố data: rồi giải mã; báo rõ secret nào sai
+            b64dec() {  # $1=nội dung  $2=tên secret  $3=file đích
+              [ -n "$1" ] || { echo "::error::Secret $2 đang trống."; exit 1; }
+              printf '%s' "$1" | sed 's/^data:[^,]*,//' | tr -d '[:space:]' | base64 -D > "$3" 2>/dev/null \
+                || printf '%s' "$1" | sed 's/^data:[^,]*,//' | tr -d '[:space:]' | base64 --decode > "$3" 2>/dev/null \
+                || { echo "::error::Secret $2 không phải base64 hợp lệ (phải là nội dung base64 của file, không phải đường dẫn/link/file thô)."; exit 1; }
+              [ -s "$3" ] || { echo "::error::Secret $2 giải mã ra file rỗng."; exit 1; }
+            }
+            b64dec "$P12_B64" SIGN_P12_BASE64 "$RUNNER_TEMP/cert.p12"
+            b64dec "$PROFILE_B64" SIGN_PROFILE_BASE64 "$RUNNER_TEMP/profile.mobileprovision"
+          fi
+          security create-keychain -p "$KC_PASS" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KC_PASS" "$KC"
+          P12_PASS=$(printf '%s' "$P12_PASS" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+          export P12_PASS
+          P12_FILE="$RUNNER_TEMP/cert.p12"
+          if ! security import "$P12_FILE" -P "$P12_PASS" -A -t cert -f pkcs12 -k "$KC"; then
+            # macOS báo "passphrase not correct" cả khi p12 dùng mã hoá mới của OpenSSL 3 mà macOS không đọc được.
+            # Nạp lại bằng OpenSSL 3: mở được thì mật khẩu đúng -> đóng gói lại dạng tương thích rồi nhập; không mở được thì mật khẩu sai.
+            OSSL=""
+            for c in "$(brew --prefix openssl@3 2>/dev/null)/bin/openssl" /opt/homebrew/opt/openssl@3/bin/openssl /usr/local/opt/openssl@3/bin/openssl; do
+              [ -x "$c" ] && { OSSL="$c"; break; }
+            done
+            [ -n "$OSSL" ] || { brew install openssl@3 >/dev/null 2>&1; OSSL="$(brew --prefix openssl@3)/bin/openssl"; }
+            PEM="$RUNNER_TEMP/cert.pem"
+            if "$OSSL" pkcs12 -in "$P12_FILE" -passin env:P12_PASS -nodes -out "$PEM" 2>/dev/null \
+               || "$OSSL" pkcs12 -legacy -in "$P12_FILE" -passin env:P12_PASS -nodes -out "$PEM" 2>/dev/null; then
+              "$OSSL" pkcs12 -export -legacy -in "$PEM" -out "$RUNNER_TEMP/cert-fix.p12" -passout env:P12_PASS 2>/dev/null \
+                || "$OSSL" pkcs12 -export -certpbe PBE-SHA1-3DES -keypbe PBE-SHA1-3DES -macalg sha1 -in "$PEM" -out "$RUNNER_TEMP/cert-fix.p12" -passout env:P12_PASS
+              rm -f "$PEM"
+              security import "$RUNNER_TEMP/cert-fix.p12" -P "$P12_PASS" -A -t cert -f pkcs12 -k "$KC"
+              rm -f "$RUNNER_TEMP/cert-fix.p12"
+            else
+              rm -f "$PEM"
+              # Phân biệt: sai mật khẩu / p12 không có mật khẩu / file giải mã ra không phải p12 (không in bí mật)
+              MAGIC=$(head -c 2 "$P12_FILE" | xxd -p)
+              SIZE=$(wc -c < "$P12_FILE" | tr -d ' ')
+              if "$OSSL" pkcs12 -in "$P12_FILE" -passin pass: -noout >/dev/null 2>&1; then
+                echo "::notice::p12 mở được bằng mật khẩu RỖNG: file không có mật khẩu (dùng zip với .txt trống hoặc tạo lại p12 có mật khẩu)."
+              fi
+              echo "::error::Không mở được .p12 (kích thước ${SIZE}B, 2 byte đầu ${MAGIC}; p12 hợp lệ bắt đầu bằng 3082 hoặc 3080). 3082 = sai mật khẩu. Khác 3082/3080 = secret SIGN_P12_BASE64 không phải base64 của file .p12 thật (dán nhầm file/làm sai phím tắt)."
+              exit 1
+            fi
+          fi
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PASS" "$KC" > /dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          IDENTITY=$(security find-identity -v -p codesigning "$KC" | sed -n 's/.*"\(.*\)"/\1/p' | head -1)
+          [ -n "$IDENTITY" ] || { echo "::error::Không tìm thấy identity ký trong file p12."; exit 1; }
+          rm -f "$RUNNER_TEMP/cert.p12"
+          {
+            echo "SIGN_IDENTITY=$IDENTITY"
+            echo "SIGN_KEYCHAIN=$KC"
+            echo "SIGN_PROFILE=$RUNNER_TEMP/profile.mobileprovision"
+          } >> "$GITHUB_ENV"
+          echo "🔐 Identity: $IDENTITY"
+
+      # ── IPA nguồn ──────────────────────────────────────────────────────
+      - name: 📱 Tải và kiểm tra IPA
+        if: env.MODE == 'tweak' && env.OUT_IPA == 'true'
+        run: |
+          curl -fL --retry 3 --silent --show-error -o app.ipa "$IPA_URL"
+          mime=$(file --mime-type -b app.ipa)
+          if [[ "$mime" != "application/x-ios-app" && "$mime" != "application/zip" ]]; then
+            echo "::error::Không phải IPA hợp lệ (phát hiện: $mime)."; exit 1
+          fi
+          unzip -tq app.ipa > /dev/null || { echo "::error::File IPA bị hỏng."; exit 1; }
+          PLIST=$(unzip -Z1 app.ipa 'Payload/*.app/Info.plist' | awk '{print length, $0}' | sort -n | head -1 | cut -d' ' -f2-)
+          unzip -p app.ipa "$PLIST" > "$RUNNER_TEMP/Info.plist"
+          VER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$RUNNER_TEMP/Info.plist" 2>/dev/null \
+             || /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$RUNNER_TEMP/Info.plist" 2>/dev/null || true)
+          VER=$(printf '%s' "$VER" | tr -cd '[:alnum:]._-')
+          echo "APP_VERSION=$VER" >> "$GITHUB_ENV"
+          echo "IPA_PATH=$GITHUB_WORKSPACE/app.ipa" >> "$GITHUB_ENV"
+          echo "📱 App version: ${VER:-không rõ}"
+
+      # ── Lõi: bể → ký tweak → đầu ra (+ ký IPA) ─────────────────────────
+      - name: 🧺 Gom tweak vào bể (resolve)
+        if: env.MODE == 'tweak'
+        run: python3 .github/scripts/package_engine.py resolve
+
+      - name: ✍️ Ký tweak
+        if: env.MODE == 'tweak' && env.SIGN_MODE != 'none'
+        run: python3 .github/scripts/package_engine.py sign
+
+      - name: 🏭 Tạo đầu ra và ký IPA (make)
+        id: make
+        if: env.MODE == 'tweak'
+        run: python3 .github/scripts/package_engine.py make
+
+      # ── 🛠️ Build Xcode → IPA (cách tăng tốc lấy từ build.yml) ──────────
+      - name: 🛠️ Chọn Xcode
+        if: env.MODE == 'xcode'
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: ${{ needs.plan.outputs.xcode_version }}
+
+      # Cache Go: ~/Library/Caches/go-build là GOCACHE thật trên macOS (bài học v97 của build.yml)
+      - name: 🐹 Cache Go
+        if: needs.plan.outputs.needs_go == 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/Library/Caches/go-build
+            ~/go/pkg/gomobile
+          key: ${{ runner.os }}-go-${{ inputs.xcode_project }}-${{ hashFiles(format('{0}/**/go.mod', inputs.xcode_project), format('{0}/**/go.sum', inputs.xcode_project)) }}
+          restore-keys: |
+            ${{ runner.os }}-go-${{ inputs.xcode_project }}-
+
+      - name: 🐹 Setup Go
+        if: needs.plan.outputs.needs_go == 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false      # đã cache ở bước trên
+
+      # File tải về (vd LibXray): key theo hash ci/build.sh → đổi phiên bản trong script là tải lại
+      - name: 💾 Cache file tải về
+        if: env.MODE == 'xcode'
+        uses: actions/cache@v4
+        with:
+          path: ~/ci-cache
+          key: dl-${{ inputs.xcode_project }}-${{ hashFiles(format('{0}/ci/build.sh', inputs.xcode_project)) }}
+
+      # Compilation cache của Xcode: nội dung tự định địa chỉ, key cuộn (mỗi lần lưu bản mới)
+      - name: 💾 Cache biên dịch Xcode
+        if: env.MODE == 'xcode' && !inputs.clean_build      # 🚮 sạch trước khi build = bỏ cache này
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
+          key: ${{ runner.os }}-xcode-cc-${{ inputs.xcode_project }}-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-xcode-cc-${{ inputs.xcode_project }}-
+
+      - name: 🛠️ Build Xcode → IPA và ký (xcode)
+        id: xcode
+        if: env.MODE == 'xcode'
+        run: CI_CACHE="$HOME/ci-cache" python3 .github/scripts/package_engine.py xcode
+
+      # Giống tweaks.yml 2.3: chỉ commit các file phiên bản, pull --rebase rồi push, thử 3 lần
+      - name: 🔖 Lưu version mới vào repo
+        if: success() && steps.xcode.outputs.bumped == 'true'
+        env:
+          NEW_VER: ${{ steps.xcode.outputs.new_version }}
+          OLD_VER: ${{ steps.xcode.outputs.old_version }}
+          FILES: ${{ steps.xcode.outputs.version_files }}
+          PROJ: ${{ inputs.xcode_project }}
+        run: |
+          if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then git fetch --quiet --unshallow; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -- $FILES
+          # Commit changes: ô Release notes (nếu có) làm thân commit
+          if [ -n "$NOTES" ]; then BODY=(-m "$(cat release_notes.md)"); else BODY=(); fi
+          git commit -m "🔖 $PROJ v$NEW_VER [skip ci]" "${BODY[@]}" || { echo "Không có thay đổi để commit."; exit 0; }
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin "$GITHUB_REF_NAME" && git push && {
+              echo "- 🔖 Phiên bản: **$OLD_VER → $NEW_VER** (đã commit)" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+            echo "⚠️ Push lần $i thất bại, thử lại..."; sleep 3
+          done
+          exit 1
+
+      - name: 📄 Lưu log Archive khi lỗi
+        if: failure() && env.MODE == 'xcode'
+        uses: actions/upload-artifact@v4
+        with:
+          name: archive-raw-log
+          path: ${{ inputs.xcode_project }}/archive-raw.log
+          if-no-files-found: warn
+
+      - name: 🧹 Xoá keychain tạm
+        if: always() && env.SIGN_MODE == 'cert'
+        run: |
+          [ -n "${SIGN_KEYCHAIN:-}" ] && security delete-keychain "$SIGN_KEYCHAIN" || true
+          rm -f "$RUNNER_TEMP/profile.mobileprovision"
+
+      # ── Phát hành ──────────────────────────────────────────────────────
+      - name: 📤 Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ github.run_number }}
+          path: dist/
+          retention-days: 14
+          if-no-files-found: error
+
+      # ↗️ Phát hành Release (như tweaks.yaml): tạo/cập nhật Release trong repo lưu trữ khác bằng REPO_TOKEN
+      - name: 🚀 Phát hành Release → ${{ env.RELEASE_REPO }}
+        id: rel
+        if: success() && inputs.release
+        env:
+          GH_TOKEN: ${{ secrets.REPO_TOKEN }}
+          REL_NAME: ${{ steps.make.outputs.release_name || steps.xcode.outputs.release_name }}
+          RUN_NO: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(dist/*)
+          [ ${#files[@]} -gt 0 ] || { echo "::error::dist/ trống, không có gì để phát hành."; exit 1; }
+          if [ "$MODE" = "xcode" ]; then
+            # Phiên bản lấy từ tên IPA (Zontainer_3.8.869.ipa / Zontainer_3.8.869+SideStore.ipa)
+            VER=$(basename "${files[0]}" | sed -nE 's/.*_([0-9][0-9.]*)(\+.*)?\.ipa$/\1/p')
+            SLUG=$(printf '%s' "$XCODE_PROJECT" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9\n' '-' | sed 's/-*$//')
+            TAG="${SLUG}-v${VER:-$RUN_NO}"
+          else
+            TAG="ipa-run${RUN_NO}"
+          fi
+          if gh release view "$TAG" -R "$RELEASE_REPO" > /dev/null 2>&1; then
+            gh release edit "$TAG" -R "$RELEASE_REPO" --title "$REL_NAME" --notes-file release_notes.md
+            gh release upload "$TAG" "${files[@]}" -R "$RELEASE_REPO" --clobber
+            echo "Đã cập nhật Release $TAG"
+          else
+            gh release create "$TAG" "${files[@]}" -R "$RELEASE_REPO" --title "$REL_NAME" --notes-file release_notes.md
+            echo "Đã tạo Release $TAG"
+          fi
+          URL="https://github.com/${RELEASE_REPO}/releases/tag/${TAG}"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "::notice::Đã phát hành: $URL"
+          echo "- 🚀 Release: [$TAG]($URL)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 📢 Gửi Telegram
+        if: always()
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_TO: ${{ secrets.TELEGRAM_TO }}
+          JOB_STATUS: ${{ job.status }}
+          SEND_FILES: ${{ inputs.send_tg }}
+          RELEASE_URL: ${{ steps.rel.outputs.url }}
+          RELEASE_NAME: ${{ steps.make.outputs.release_name || steps.xcode.outputs.release_name }}
+          RELEASE_DRAFT: 'false'
+        run: python3 .github/scripts/package_engine.py notify || true
+
+  # ════════════════════════════════════════════════════════════════
+  # JOB 3 — CLEANUP: chờ rồi dọn (như tweaks.yml; chỉ khi có tick + đóng gói thành công)
+  # Telegram của giai đoạn này gửi bên trong clean.py → tgbot.notify_clean()
+  # ════════════════════════════════════════════════════════════════
+  cleanup:
+    name: 🚮 Dọn dẹp
+    needs: [plan, package]
+    if: >
+      always() && needs.package.result == 'success' &&
+      (inputs.run_clean_theos == true || inputs.run_clean_logs == true)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: 📥 Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: "🔄 Chờ cloud xử lý xong trước khi dọn dẹp"
+        env:
+          DELAY: ${{ inputs.clean_delay_seconds }}
+        run: |
+          DELAY="${DELAY%.*}"; DELAY="${DELAY:-90}"
+          echo "⏱️  Chờ ${DELAY}s để cloud hoàn tất xử lý dữ liệu..."
+          for i in $(seq "$DELAY" -10 1); do
+            echo "   ⏳ Còn ${i}s..."
+            sleep 10
+          done
+          echo "✅ Bắt đầu dọn dẹp!"
+
+      - name: "🚮 Dọn dẹp repo (clean.py)"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_CLEAN_THEOS: ${{ inputs.run_clean_theos }}
+          RUN_CLEAN_LOGS: ${{ inputs.run_clean_logs }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_TO: ${{ secrets.TELEGRAM_TO }}
+        run: |
+          pip3 install requests --break-system-packages
+          python3 .github/scripts/clean.py

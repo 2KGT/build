@@ -1,0 +1,10 @@
+Package: com.kyic.autoac
+Name: AutoAC
+Version: 2.1.186
+Depends: mobilesubstrate
+Description: AutoAC (long press + logo YouTube)
+Maintainer: Kyic
+Author: Kyic
+Section: Tweaks
+Depiction: https://2kgt.github.io/
+SileoDepiction: https://raw.githubusercontent.com/2KGT/2KGT.github.io/main/repo/debs.json

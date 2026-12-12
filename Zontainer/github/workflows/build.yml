@@ -1,0 +1,335 @@
+name: Xcode - Build
+
+on: 
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs: 
+      release__nightly:
+        description: Create a nightly release
+        type: boolean
+        required: false
+
+jobs:
+  build:
+    name: Build using xcodebuild command
+    runs-on: macos-26-intel
+    permissions:
+      contents: write
+    env:
+      scheme: LiveContainer
+      archive_path: archive
+    outputs:
+      scheme: ${{ steps.scheme.outputs.scheme }}
+      archive_path: ${{ env.archive_path }}
+      artifact: ${{ env.scheme }}.ipa
+      artifact2: ${{ env.scheme }}+SideStore.ipa
+      new_version: ${{ steps.bump-version.outputs.new_version }}
+      old_version: ${{ steps.bump-version.outputs.old_version }}
+    steps:
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.2'
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      # CI 自动升版（3.8.410 起）：读 LiveContainer/Info.plist 的
+      # 当前版本号，末位 +1，5 个 plist 各 2 处 + pbxproj 12 处一次
+      # 改完再构建；构建完最后一步把改动推回 main（[skip ci]）。
+      # 以后推代码不用再手动改版本，CI 自己升。注意：注释里的
+      # 3.8.409（如 CZFSourceGridView.swift）不碰，只改这 6 个文件。
+      # 3.8.900（L567-4）：第 4 个 plist 是 LaunchAppExtension/Info.plist——
+      # 390 同款，它缺版本键、每 Archive 都报扩展版本 '1' 与主 App 不符，
+      # 版本写死在 plist 里（不用 $(MARKETING_VERSION)，本 target 构建
+      # 设置里那俩值是陈旧的 1.0/1，390 就是这么红的），bump 必须带上它，
+      # 否则下次升版就留旧版、警告立刻回来。
+      # 3.8.722（F-3）：第 5 个 plist 是 WidgetExtension/Info.plist——
+      # 与 LaunchAppExtension 同款，版本写死在 plist 里（构建设置里
+      # MARKETING_VERSION/CURRENT_PROJECT_VERSION 是陈旧的 1.0/1），
+      # bump 必须带上它，否则下次升版就留旧版、Archive 报扩展版本
+      # 与主 App 不符；commit-back 的 git add 也要带上它，否则 bump
+      # 提交里没它、下次校验直接红。
+      - name: Bump version (CI auto)
+        id: bump-version
+        run: |
+          CUR=$(grep -A1 '<key>CFBundleShortVersionString</key>' LiveContainer/Info.plist | tail -1 | sed -E 's/.*<string>([^<]+)<\/string>.*/\1/')
+          [ -n "$CUR" ] || { echo "cannot read current version"; exit 1; }
+          echo "$CUR" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "bad version: $CUR"; exit 1; }
+          NEW=$(echo "$CUR" | awk -F. 'BEGIN{OFS="."} { $NF = $NF + 1; print }')
+          CUR_ESC=$(echo "$CUR" | sed 's/\./\\./g')
+          for f in LiveContainer/Info.plist ShareExtension/Info.plist ActionExtension/Info.plist LaunchAppExtension/Info.plist WidgetExtension/Info.plist LiveContainer.xcodeproj/project.pbxproj; do
+            sed -i '' "s/$CUR_ESC/$NEW/g" "$f"
+          done
+          # 验：5 个 plist 各 2 处、pbxproj 12 处，全是新版、旧版清零
+          # 3.8.900（L578-C2）：pbxproj 校验 8 -> 12——LiveProcess 两档的 MV/CPV 也写了当前版（4 处），与 Share/Action 的 8 处一起计。
+          # 3.8.722（F-3）：WidgetExtension 的 MV/CPV 走 LaunchAppExtension 同款（陈旧的 1.0/1，版本只写死在 plist 里），pbxproj 校验仍是 12，不加。
+          [ "$(grep -c -F "$NEW" LiveContainer/Info.plist)" = 2 ] && [ "$(grep -c -F "$NEW" ShareExtension/Info.plist)" = 2 ] && [ "$(grep -c -F "$NEW" ActionExtension/Info.plist)" = 2 ] && [ "$(grep -c -F "$NEW" LaunchAppExtension/Info.plist)" = 2 ] && [ "$(grep -c -F "$NEW" WidgetExtension/Info.plist)" = 2 ] && [ "$(grep -c -F "$NEW" LiveContainer.xcodeproj/project.pbxproj)" = 12 ] || { echo "version bump verification failed"; exit 1; }
+          if grep -q -F "$CUR" LiveContainer/Info.plist ShareExtension/Info.plist ActionExtension/Info.plist LaunchAppExtension/Info.plist WidgetExtension/Info.plist LiveContainer.xcodeproj/project.pbxproj; then echo "old version still present"; exit 1; fi
+          echo "version: $CUR -> $NEW"
+          echo "new_version=$NEW" >> $GITHUB_OUTPUT
+          echo "old_version=$CUR" >> $GITHUB_OUTPUT
+      - name: Set Scheme
+        id: scheme
+        run: |
+          if [ $scheme = default ]
+          then
+            scheme_list=$(xcodebuild -list -json | tr -d "\n")
+            scheme=$(echo $scheme_list | ruby -e "require 'json'; puts JSON.parse(STDIN.gets)['project']['targets'][0]")
+            echo Using default scheme: $scheme
+          else
+            echo Using configured scheme: $scheme
+          fi
+          echo "scheme=$scheme" >> $GITHUB_OUTPUT
+      - name: Set filetype_parameter
+        id: filetype_parameter
+        run: |
+          filetype_parameter=`ls -A | grep -i \\.xcworkspace\$ && echo workspace || echo project`
+          echo "filetype_parameter=$filetype_parameter" >> $GITHUB_OUTPUT
+      - name: Set file_to_build
+        id: file_to_build
+        run: |
+          file_to_build=`ls -A | grep -i \\.xcworkspace\$ || ls -A | grep -i \\.xcodeproj\$`
+          file_to_build=`echo $file_to_build | awk '{$1=$1;print}'`
+          echo "file_to_build=$file_to_build" >> $GITHUB_OUTPUT
+      - name: Prepare Dependencies
+        run: |
+          sh .github/prepare_dependencies.sh
+      # 构建缓存提速（3.8.410）：LibXray 的 zip（40MB）每次都下；
+      # 按版本号缓存，版本变了改 key 才重新下。
+      - name: Cache LibXray
+        id: cache-libxray
+        uses: actions/cache@v4
+        with:
+          path: /tmp/libxray-cache/libxray-apple-cgo.zip
+          key: libxray-v26.10.17
+      - name: Fetch LibXray (for per-app VPN core)
+        run: |
+          if [ "${{ steps.cache-libxray.outputs.cache-hit }}" = "true" ]; then
+            cp /tmp/libxray-cache/libxray-apple-cgo.zip /tmp/libxray.zip
+          else
+            mkdir -p /tmp/libxray-cache
+            curl -L --fail --retry 3 --retry-delay 5 --retry-all-errors -o /tmp/libxray.zip https://github.com/XTLS/libXray/releases/download/v26.10.17/libxray-apple-cgo.zip || curl -L --fail --retry 3 --retry-delay 5 -o /tmp/libxray.zip https://muse.ai/files/1355686697625009/1680771320058358/nlcugm6jrzeibboi8eope6xn/libxray-apple-cgo-v26.10.17.zip
+            cp /tmp/libxray.zip /tmp/libxray-cache/libxray-apple-cgo.zip
+          fi
+          unzip -o -q /tmp/libxray.zip -d /tmp/libxray
+          mkdir -p Vendor
+          cp -R /tmp/libxray/libxray-apple-cgo/LibXray.xcframework Vendor/
+          ls Vendor/LibXray.xcframework
+      # 构建缓存提速（3.8.410）：编 Libbox（gomobile 编整个 sing-box）
+      # 是最慢的一步；缓存 Go 模块 + Go 构建缓存 + gomobile 数据
+      # （含 NDK），key 带 go.mod/go.sum 哈希，依赖变了自动失效。
+      # Go 的构建缓存是内容寻址的，源码变了对应条目自动重编，
+      # 不会拿旧代码顶。命中时 gomobile 那步从几分钟降到 1 分钟内。
+      # 第九十七版修真路径：原缓存里的 ~/.cache/go-build 是 Linux 的
+      # GOCACHE 路径，macOS 上 Go 的构建缓存实际在 ~/Library/Caches/
+      # go-build——模块缓存一直在命中、构建缓存一直存了个空目录，
+      # Libbox 每跑近乎全量重编（v96 实测 5.25 分钟）。补上真路径；
+      # key 升 v2 是因为 actions/cache 同 key 不可覆盖，旧缓存里没
+      # 有新路径，不换 key 永远存不进去；restore-keys 带旧前缀，
+      # 首跑仍能先拿到旧缓存里的模块与 gomobile 数据垫底。
+      - name: Cache Go build (for sing-box Libbox build)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/Library/Caches/go-build
+            ~/.cache/go-build
+            ~/go/pkg/gomobile
+          key: ${{ runner.os }}-go-v2-${{ hashFiles('SingBoxGo/go.mod', 'SingBoxGo/go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-v2-
+            ${{ runner.os }}-go-
+      - name: Setup Go (for sing-box Libbox build)
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: Build Libbox.xcframework (for sing-box VPN core)
+        run: |
+          cd SingBoxGo
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          gomobile init
+          go get -tool golang.org/x/mobile/cmd/gobind
+          go mod tidy
+          mkdir -p ../Vendor
+          # 只编真机 arm64：-target ios 会自动加 iossimulator 切片，
+          # 本工程只编真机包，模拟器切片用不上。
+          gomobile bind -ldflags "-s -w" -target ios/arm64 -tags "with_quic" -o ../Vendor/Libbox.xcframework ./libbox  # 去符号+Dwarf：给包瘦身（行为不变）
+          ls -lh ../Vendor/Libbox.xcframework/ios-arm64/Libbox.framework/Libbox
+          ls ../Vendor/Libbox.xcframework
+      # 构建缓存提速（第九十七版）：Archive 是整条流水线最大头
+      # （v96 实测 11.6 分钟）。开 Xcode 官方编译缓存
+      # （COMPILATION_CACHE_ENABLE_CACHING，Xcode 16+）：编译产物
+      # 按全部输入内容寻址存进 CompilationCache.noindex，苹果就是
+      # 按跨机构建共享设计的，命中错了最多是不命中重编，不可能
+      # 拿旧产物顶包。用滚动 key（每跑必存新的一份、restore 取
+      # 最近一份），不绑源码哈希——内容寻址本身保证正确性。
+      # 缓存目录不存在时 actions/cache 只警告不报错，最坏没提速。
+      - name: Cache Xcode compilation cache
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
+          key: ${{ runner.os }}-xcode-cc-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-xcode-cc-
+      - name: Archive
+        env:
+          scheme: ${{ steps.scheme.outputs.scheme }}
+          filetype_parameter: ${{ steps.filetype_parameter.outputs.filetype_parameter }}
+          file_to_build: ${{ steps.file_to_build.outputs.file_to_build }}
+        run: |
+          xcodebuild archive -archivePath "$archive_path" -scheme "$scheme" -"$filetype_parameter" "$file_to_build" -sdk iphoneos -arch arm64 -configuration Release COMPILATION_CACHE_ENABLE_CACHING=YES 2>&1 | tee archive-raw.log | xcpretty
+          code=${PIPESTATUS[0]}
+          if [ $code -ne 0 ]; then
+            echo "=== RAW LINK ERRORS (undefined symbols) ==="
+            grep -A 30 "Undefined symbols" archive-raw.log | head -60
+            echo "=== RAW ERRORS ==="
+            grep "error:" archive-raw.log | head -30
+          fi
+          exit $code
+      # 第九十七版诊断：打印编译缓存实际大小，验证缓存路径与命中
+      # 情况（目录不存在只 echo，不许让这一步红）。
+      - name: Report compilation cache size
+        run: |
+          du -sh ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex 2>/dev/null || echo "compilation cache dir not found"
+      # 533 两次 Archive exit 65、整份日志 0 条红字：xcpretty 流里看不到真因，
+      # archive-raw.log 又随 runner 销毁丢了；失败时把它存为 artifact，
+      # 下次红了直接下载原文定位。
+      - name: Upload raw archive log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: archive-raw-log
+          path: archive-raw.log
+          if-no-files-found: warn
+      - name: Build bundled keepalive tweak
+        run: |
+          clang -arch arm64 -isysroot $(xcrun --sdk iphoneos --show-sdk-path) \
+            -mios-version-min=14.0 -fobjc-arc -dynamiclib \
+            -framework UIKit -framework Foundation -framework AVFoundation \
+            -o CZFKeepAlive.dylib BundledTweaks/CZFKeepAlive.m
+          cp CZFKeepAlive.dylib "$archive_path.xcarchive/Products/Applications/LiveContainer.app/CZFKeepAlive.dylib"
+          ls -la "$archive_path.xcarchive/Products/Applications/LiveContainer.app/CZFKeepAlive.dylib"
+          clang -arch arm64 -isysroot $(xcrun --sdk iphoneos --show-sdk-path) \
+            -mios-version-min=14.0 -fobjc-arc -dynamiclib \
+            -framework Foundation -framework Security \
+            -o CZFKeychainBridge.dylib BundledTweaks/CZFKeychainBridge.m
+          cp CZFKeychainBridge.dylib "$archive_path.xcarchive/Products/Applications/LiveContainer.app/CZFKeychainBridge.dylib"
+          ls -la "$archive_path.xcarchive/Products/Applications/LiveContainer.app/CZFKeychainBridge.dylib"
+          clang -arch arm64 -isysroot $(xcrun --sdk iphoneos --show-sdk-path) \
+            -mios-version-min=14.0 -fobjc-arc -dynamiclib \
+            -framework Foundation \
+            -I litehook/src -I litehook/external/include \
+            -o CZFProxy.dylib BundledTweaks/CZFProxy.m litehook/src/litehook.c
+          cp CZFProxy.dylib "$archive_path.xcarchive/Products/Applications/LiveContainer.app/CZFProxy.dylib"
+          ls -la "$archive_path.xcarchive/Products/Applications/LiveContainer.app/CZFProxy.dylib"
+      - name: Tar Build Artifact
+        run: tar -cvf "$archive_path.xcarchive.tar" "$archive_path.xcarchive"
+      - name: Upload a Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.archive_path }}.xcarchive.tar
+          path: ${{ env.archive_path }}.xcarchive.tar
+      - name: Create IPA
+        run: |
+          sh .github/build_github.sh
+
+      - name: Upload a Build Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.scheme }}.ipa
+          path: ${{ env.scheme }}.ipa
+      
+      - name: Upload LiveContainer+SideStore
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.scheme }}+SideStore.ipa
+          path: ${{ env.scheme }}+SideStore.ipa
+
+      # 把升版改动推回 main（3.8.410 起）：只在推 main 时跑；
+      # [skip ci] + GITHUB_TOKEN 推的不触发新构建，不会死循环。
+      # 只加这 5 个版本文件 + pbxproj（Vendor/go.mod 的改动不进）。
+      - name: Commit version bump back to main
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          NEW_VERSION: ${{ steps.bump-version.outputs.new_version }}
+        run: |
+          if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then git fetch --unshallow; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add LiveContainer/Info.plist ShareExtension/Info.plist ActionExtension/Info.plist LaunchAppExtension/Info.plist WidgetExtension/Info.plist LiveContainer.xcodeproj/project.pbxproj
+          git commit -m "chore: bump version to $NEW_VERSION [skip ci]"
+          git push
+
+  release__nightly:
+    name: Nightly Release
+    permissions:
+      contents: write
+    if: inputs.release__nightly || github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    needs: [build]
+    concurrency:
+      group: release__nightly
+      cancel-in-progress: true
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v3
+      - name: Download a Build Artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.build.outputs.artifact }}
+      - name: Download a Build Artifact2
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.build.outputs.artifact2 }}
+      - name: Get Commit Info
+        id: commit_info
+        run: |
+          COMMIT_SHA=$(git rev-parse HEAD)
+          COMMIT_MSG=$(git log -1 --pretty=%s)
+          echo "COMMIT_SHA=$COMMIT_SHA" >> $GITHUB_ENV
+          echo "COMMIT_MSG=$COMMIT_MSG" >> $GITHUB_ENV
+      - name: Sync bumped version into plist
+        env:
+          OLD_VERSION: ${{ needs.build.outputs.old_version }}
+          NEW_VERSION: ${{ needs.build.outputs.new_version }}
+        run: |
+          # build 作业已把版本升到 NEW_VERSION 并推回 main；这里的
+          # checkout 还是触发提交（旧版本），update_json.py 读本地
+          # plist 写版本号，先把 plist 改成新版本才写得对。
+          [ -n "$OLD_VERSION" ] && [ -n "$NEW_VERSION" ] || { echo "missing version outputs from build job"; exit 1; }
+          sed -i "s/$OLD_VERSION/$NEW_VERSION/g" LiveContainer/Info.plist
+          grep -A1 CFBundleShortVersionString LiveContainer/Info.plist | tail -1
+      - name: Update AltStore source
+        id: update_source
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NIGHTLY_LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
+          commit_sha: ${{ env.COMMIT_SHA }}
+          commit_msg: ${{ env.COMMIT_MSG }}
+        run: |
+          python .github/update_json.py
+      - name: Nightly Release
+        uses: andelf/nightly-release@5834076edc55cc05975561c9722043f072ac5c26
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with: 
+          tag_name: update
+          body: |
+            **Commit:** [${{ github.sha }}](https://github.com/${{ github.repository }}/commit/${{ github.sha }})
+            **Message:** ${{ github.event.head_commit.message }}
+            
+            This is an update release [created automatically with GitHub Actions workflow](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}).
+          files: |
+            ${{ needs.build.outputs.artifact }}
+            ${{ needs.build.outputs.artifact2 }}
+            .github/apps_nightly.json
+      - name: Update apps.json in Release 1.0
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: "1.0"
+          files: |
+            .github/apps_ss_lc.json
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,18 @@
+{
+  "_note": "Đánh dấu thư mục này là dự án Xcode cho workflow Package (chức năng Build Xcode). Script build: ci/build.sh",
+  "runner": "macos-26-intel",
+  "xcode": "26.2",
+  "go": true,
+  "version": {
+    "_note": "Nâng version: đọc CFBundleShortVersionString của source, thay đúng số đó trong files. Số = số chỗ phải có (như bước kiểm của build.yml). LaunchAppExtension/WidgetExtension ghi cứng trong plist vì MARKETING_VERSION của 2 target đó là 1.0/1 cũ.",
+    "source": "LiveContainer/Info.plist",
+    "files": {
+      "LiveContainer/Info.plist": 2,
+      "ShareExtension/Info.plist": 2,
+      "ActionExtension/Info.plist": 2,
+      "LaunchAppExtension/Info.plist": 2,
+      "WidgetExtension/Info.plist": 2,
+      "LiveContainer.xcodeproj/project.pbxproj": 12
+    }
+  }
+}
