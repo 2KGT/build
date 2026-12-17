@@ -1,5 +1,5 @@
 # 📂 CẤU TRÚC HỆ THỐNG
-⏱️ *Cập nhật tự động lúc: 17/12/2026 10:30:09 (Giờ Hà Nội)*
+⏱️ *Cập nhật tự động lúc: 17/12/2026 11:31:24 (Giờ Hà Nội)*
 
 *🌲 gốc · 🌿 thư mục (cành, chạm để mở/gập) · 🍃 tệp (lá)*
 
@@ -11,35 +11,60 @@
 
 <details><summary>🌿 <b>ISSUE_TEMPLATE/</b> <sub>3 mục</sub></summary>
 
-🍃 bug_report.yml<br>🍃 config.yml<br>🍃 feature_request.yml
+```text
+🌿 ISSUE_TEMPLATE/
+├── 🍃 bug_report.yml
+├── 🍃 config.yml
+└── 🍃 feature_request.yml
+```
 
 </details>
 
 <details><summary>🌿 <b>scripts/</b> <sub>19 mục</sub></summary>
 
-<details><summary>🌿 <b>modules/</b> <sub>8 mục</sub></summary>
-
-🍃 __init__.py<br>🍃 bilibili_handler.py<br>🍃 fb_handler.py<br>🍃 instagram_handler.py<br>🍃 spotify_handler.py<br>🍃 tiktok_handler.py<br>🍃 twitter_handler.py<br>🍃 yt_handler.py
-
-</details>
-
-🍃 __init__.py<br>🍃 build_engine.py<br>🍃 changelog.py<br>🍃 clean.py<br>🍃 deb_desc.py<br>🍃 engine_core.py<br>🍃 gemini.py<br>🍃 header_tools.py<br>🍃 hooks.py<br>🍃 logs.py<br>🍃 main.py<br>🍃 notify.py<br>🍃 package_engine.py<br>🍃 plan.py<br>🍃 publish.py<br>🍃 setup_theos.py<br>🍃 upstream.py<br>🍃 versions.py
+```text
+🌿 scripts/
+├── 🌿 modules/
+│   ├── 🍃 __init__.py
+│   ├── 🍃 bilibili_handler.py
+│   ├── 🍃 fb_handler.py
+│   ├── 🍃 instagram_handler.py
+│   ├── 🍃 spotify_handler.py
+│   ├── 🍃 tiktok_handler.py
+│   ├── 🍃 twitter_handler.py
+│   └── 🍃 yt_handler.py
+└── [ 📊 18 tệp (.py 18) ]
+```
 
 </details>
 
 <details><summary>🌿 <b>workflows/</b> <sub>4 mục</sub></summary>
 
-🍃 Dump-Unified.yaml<br>🍃 Hook-Fix.yaml<br>🍃 Package.yaml<br>🍃 tweaks.yaml
+```text
+🌿 workflows/
+├── 🍃 Dump-Unified.yaml
+├── 🍃 Hook-Fix.yaml
+├── 🍃 Package.yaml
+└── 🍃 tweaks.yaml
+```
 
 </details>
 
-📊 ⚙️ Config .json: 1 file
+```text
+🌿 .github/
+└── [ 📊 ⚙️ Config .json: 1 ]
+```
 
 </details>
 
 <details><summary>🌿 <b>.pDemo/</b> <sub>3 mục</sub></summary>
 
-🍃 .gitkeep<br>🍃 control<br>🍃 Makefile
+```text
+🌿 .pDemo/
+├── 🍃 .gitkeep
+├── 🍃 control
+└── 🍃 Makefile
+```
 
 </details>
 
@@ -47,47 +72,59 @@
 
 <details><summary>🌿 <b>layout/</b> <sub>1 mục</sub></summary>
 
-<details><summary>🌿 <b>Library/</b> <sub>1 mục</sub></summary>
-
-<details><summary>🌿 <b>Application Support/</b> <sub>1 mục</sub></summary>
-
-<details><summary>🌿 <b>AutoAC.bundle/</b> <sub>3 mục</sub></summary>
-
-<details><summary>🌿 <b>en.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 Localizable.strings
-
-</details>
-
-<details><summary>🌿 <b>vi.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 Localizable.strings
+```text
+🌿 layout/
+└── 🌿 Library/
+    └── 🌿 Application Support/
+        └── 🌿 AutoAC.bundle/
+            ├── 🌿 en.lproj/
+            │   └── 🍃 Localizable.strings
+            ├── 🌿 vi.lproj/
+            │   └── 🍃 Localizable.strings
+            └── 🍃 Info.plist
+```
 
 </details>
 
-🍃 Info.plist
-
-</details>
-
-</details>
-
-</details>
-
-</details>
-
-🍃 .gitignore<br>🍃 AutoAC.plist<br>🍃 BuildInfo.h<br>🍃 CHANGELOG.md<br>🍃 control<br>🍃 LICENSE<br>🍃 Makefile<br>🍃 README.md<br>🍃 Sideloading.x<br>🍃 THIRD_PARTY_LICENSES.md<br>🍃 Tweak.x<br>📊 ⚙️ Config .json: 1 file
+```text
+🌿 AutoAC/
+├── 🍃 .gitignore
+├── 🍃 AutoAC.plist
+├── 🍃 BuildInfo.h
+├── 🍃 CHANGELOG.md
+├── 🍃 control
+├── 🍃 LICENSE
+├── 🍃 Makefile
+├── 🍃 README.md
+├── 🍃 Sideloading.x
+├── 🍃 THIRD_PARTY_LICENSES.md
+├── 🍃 Tweak.x
+└── [ 📊 ⚙️ Config .json: 1 ]
+```
 
 </details>
 
 <details><summary>🌿 <b>BiliBili/</b> <sub>6 mục</sub></summary>
 
-🍃 .gitkeep<br>🍃 BilibiliHD.plist<br>🍃 CHANGELOG.md<br>🍃 control<br>🍃 Makefile<br>🍃 Tweak.x
+```text
+🌿 BiliBili/
+├── 🍃 .gitkeep
+├── 🍃 BilibiliHD.plist
+├── 🍃 CHANGELOG.md
+├── 🍃 control
+├── 🍃 Makefile
+└── 🍃 Tweak.x
+```
 
 </details>
 
 <details><summary>🌿 <b>Facebook/</b> <sub>2 mục</sub></summary>
 
-🍃 .gitkeep<br>🍃 LICENSE
+```text
+🌿 Facebook/
+├── 🍃 .gitkeep
+└── 🍃 LICENSE
+```
 
 </details>
 
@@ -95,25 +132,37 @@
 
 <details><summary>🌿 <b>BiliBiliHeader/</b> <sub>19707 mục</sub></summary>
 
-🍃 __ARCLiteKeyedSubscripting__-Protocol.h<br>🍃 __BBUperBMMCooVideoPlayerViewV2.h<br>🍃 __BBUperCaptureFilterNode.h<br>🍃 __BBUperConcurrentSegment.h<br>🍃 __FBSDKLoggerCreating-Protocol.h<br>🍃 __PAGSartView.h<br>🍃 _AFURLSessionTaskSwizzling.h<br>🍃 _BBQLinkedMap.h<br>🍃 _BBQLinkedMapNode.h<br>🍃 _BBStudioAVPlayerLayerView.h<br>🍃 _BBStudioAVPlayerLoadingView.h<br>🍃 _BBStudioVideoWrapper.h<br>🍃 _BBUperAudioRecordViewVolumeView.h<br>🍃 _BBUperBMMV2WindowWrap.h<br>🍃 _BBUperCaptureCompletionLoadingViewAlertView.h<br>🍃 _BBUperCaptureVideoActionViewProgressViewShapeLayer.h<br>🍃 _BBUperCaptureVideoFocusBoxViewExposureView.h<br>🍃 _BBUperCaptureVideoFocusBoxViewExposureViewV2.h<br>🍃 _BBUperCaptureVideoLoadingViewAlertView.h<br>🍃 _BBUperCaptureVideoLoadingViewAlertViewV2.h<br>… <i>và 19687 tệp khác (.h 19687)</i>
+```text
+🌿 BiliBiliHeader/
+└── [ 📊 19707 tệp (.h 19707) ]
+```
 
 </details>
 
 <details><summary>🌿 <b>FacebookHeader/</b> <sub>83407 mục</sub></summary>
 
-🍃 _$s10IABMetrics30MinimizedBackgroundTimeTrackerCN+IABLegacyAdapterConformance.h<br>🍃 _$s10IABMetrics31ViewModeDwellTimeLoggingHandlerCN+IABLegacyAdapterConformance.h<br>🍃 _$s12IABLifecycle27DefaultLifecycleEventSenderCN+IABLegacyAdapterConformance.h<br>🍃 _$s17AutofillConstants12LogRegexKeysCN+AutofillSwift.h<br>🍃 _$s19IABFBExtensionPoint07DefaultA7ContextCN+IABFB.h<br>🍃 _$s21FOAPlatformNavigation31FOANavigationCoordinatorBuilderCN+FOAPlatformNavigationMessenger.h<br>🍃 _$s21FOAPlatformNavigation31FOANavigationCoordinatorContextCN+FOANativeNavigationFullScreenContainer.h<br>🍃 _$s24IABExtensionBloksContent0aB16ViewModelManagerCN+IABExpandableSheetContentExtensionPoint.h<br>🍃 _$s24IABExtensionBloksContent0aB16ViewModelManagerCN+IABLegacyAdapterConformance.h<br>🍃 _$s33FBMessagingThreadViewIntentTargetAACN+FBMessagingThreadViewIntentTargetObjC.h<br>🍃 _$s8IABFBAPI47IABFBDefaultViewCompositionInitialConfigurationCN+FBXAndBrowseKitSwift.h<br>🍃 _$s9IABWebKit13IABQuirksModeCN+IABLegacyAdapterConformance.h<br>🍃 _$s9IABWebKit20WebViewConfigHandlerCN+IABLegacyAdapterConformance.h<br>🍃 _$s9IABWebKit34DefaultWebViewNavigationObservableCN+IABLegacyAdapterConformance.h<br>🍃 _$s9IABWebKit35IABViewModeLayoutOverrideControllerCN+IABLegacyAdapterConformance.h<br>🍃 __AEAutogenCameraRemoteAssetsImageLoaderClass.h<br>🍃 __AutofillAssetsImageLoaderClass.h<br>🍃 __BKCreatorAssistantAssetsImageLoaderClass.h<br>🍃 __CDSFontLoaderClass.h<br>🍃 __CDSIconAssetsImageLoaderClass.h<br>… <i>và 83387 tệp khác (.h 83385, .txt 2)</i>
+```text
+🌿 FacebookHeader/
+└── [ 📊 83407 tệp (.h 83405, .txt 2) ]
+```
 
 </details>
 
 <details><summary>🌿 <b>TwitterHeader/</b> <sub>1 mục</sub></summary>
 
-🍃 Bridge.h
+```text
+🌿 TwitterHeader/
+└── 🍃 Bridge.h
+```
 
 </details>
 
 <details><summary>🌿 <b>YouTubeHeader/</b> <sub>44143 mục</sub></summary>
 
-🍃 __ARCLiteKeyedSubscripting__-Protocol.h<br>🍃 _ASAnimatedTransitionContext.h<br>🍃 _ASAsyncTransaction.h<br>🍃 _ASAsyncTransactionGroup.h<br>🍃 _ASCollectionGalleryLayoutInfo.h<br>🍃 _ASCollectionPendingState.h<br>🍃 _ASCollectionReusableView.h<br>🍃 _ASCollectionViewCell.h<br>🍃 _ASDisplayLayer.h<br>🍃 _ASDisplayLayerDelegate-Protocol.h<br>🍃 _ASDisplayView.h<br>🍃 _ASDisplayViewAccessibilityFrameProvider.h<br>🍃 _ASGalleryLayoutItem.h<br>🍃 _ASHierarchyChangeSet.h<br>🍃 _ASHierarchyItemChange.h<br>🍃 _ASHierarchySectionChange.h<br>🍃 _ASPendingState.h<br>🍃 _ASRangeDebugBarView.h<br>🍃 _ASRangeDebugOverlayView.h<br>🍃 _ASTablePendingState.h<br>… <i>và 44121 tệp khác (.h 44118, .txt 2, .md 1)</i><br>📊 ⚙️ Config .json: 2 file
+```text
+🌿 YouTubeHeader/
+└── [ 📊 44141 tệp (.h 44138, .txt 2, .md 1) · ⚙️ Config .json: 2 ]
+```
 
 </details>
 
@@ -121,55 +170,90 @@
 
 <details><summary>🌿 <b>Liquid/</b> <sub>7 mục</sub></summary>
 
-🍃 .gitkeep<br>🍃 CHANGELOG.md<br>🍃 control<br>🍃 Liquid.plist<br>🍃 Makefile<br>🍃 Sideloading.x<br>🍃 Tweak.x
+```text
+🌿 Liquid/
+├── 🍃 .gitkeep
+├── 🍃 CHANGELOG.md
+├── 🍃 control
+├── 🍃 Liquid.plist
+├── 🍃 Makefile
+├── 🍃 Sideloading.x
+└── 🍃 Tweak.x
+```
 
 </details>
 
 <details><summary>🌿 <b>Twitter/</b> <sub>4 mục</sub></summary>
 
-🍃 .gitkeep<br>🍃 control<br>🍃 info.plist<br>🍃 LICENSE
+```text
+🌿 Twitter/
+├── 🍃 .gitkeep
+├── 🍃 control
+├── 🍃 info.plist
+└── 🍃 LICENSE
+```
 
 </details>
 
-<details><summary>🌿 <b>wloc/</b> <sub>8 mục</sub></summary>
+<details><summary>🌿 <b>wloc/</b> <sub>7 mục</sub></summary>
 
 <details><summary>🌿 <b>dist/</b> <sub>3 mục</sub></summary>
 
-🍃 .gitkeep<br>🍃 wloc-settings.js<br>🍃 wloc.js
+```text
+🌿 dist/
+├── 🍃 .gitkeep
+├── 🍃 wloc-settings.js
+└── 🍃 wloc.js
+```
 
 </details>
 
 <details><summary>🌿 <b>modules/</b> <sub>6 mục</sub></summary>
 
-🍃 .gitkeep<br>🍃 wloc.conf<br>🍃 wloc.lpx<br>🍃 wloc.module<br>🍃 wloc.sgmodule<br>🍃 wloc.stoverride
+```text
+🌿 modules/
+├── 🍃 .gitkeep
+├── 🍃 wloc.conf
+├── 🍃 wloc.lpx
+├── 🍃 wloc.module
+├── 🍃 wloc.sgmodule
+└── 🍃 wloc.stoverride
+```
 
 </details>
 
 <details><summary>🌿 <b>worker/</b> <sub>9 mục</sub></summary>
 
-<details><summary>🌿 <b>dist/</b> <sub>2 mục</sub></summary>
-
-🍃 .gitkeep<br>📊 ⚙️ Config .json: 1 file
+```text
+🌿 worker/
+├── 🌿 dist/
+│   ├── 🍃 .gitkeep
+│   └── [ 📊 ⚙️ Config .json: 1 ]
+├── 🌿 functions/
+│   ├── 🍃 .gitkeep
+│   └── 🍃 [[route]].js
+├── 🌿 src/
+│   ├── 🍃 .gitkeep
+│   ├── 🍃 index.js
+│   ├── 🍃 page.js
+│   └── 🍃 parse.js
+├── 🍃 .gitignore
+├── 🍃 .gitkeep
+├── 🍃 wloc-worker.js
+├── 🍃 wrangler.jsonc
+├── 🍃 wrangler.pages.jsonc
+└── [ 📊 ⚙️ Config .json: 1 ]
+```
 
 </details>
 
-<details><summary>🌿 <b>functions/</b> <sub>2 mục</sub></summary>
-
-🍃 .gitkeep<br>🍃 [[route]].js
-
-</details>
-
-<details><summary>🌿 <b>src/</b> <sub>4 mục</sub></summary>
-
-🍃 .gitkeep<br>🍃 index.js<br>🍃 page.js<br>🍃 parse.js
-
-</details>
-
-🍃 .gitignore<br>🍃 .gitkeep<br>🍃 wloc-worker.js<br>🍃 wrangler.jsonc<br>🍃 wrangler.pages.jsonc<br>📊 ⚙️ Config .json: 1 file
-
-</details>
-
-🍃 .gitignore<br>🍃 .gitkeep<br>🍃 README.md<br>📊 📸 Ảnh JPG: 1 file
+```text
+🌿 wloc/
+├── 🍃 .gitignore
+├── 🍃 .gitkeep
+├── 🍃 README.md
+└── [ 📊 📸 Ảnh JPG: 1 ]
+```
 
 </details>
 
@@ -177,602 +261,496 @@
 
 <details><summary>🌿 <b>ActionExtension/</b> <sub>5 mục</sub></summary>
 
-🍃 ActionExtension-Bridging-Header.h<br>🍃 ActionExtension.entitlements<br>🍃 ActionExtensionHandler.swift<br>🍃 CZFActionShims.swift<br>🍃 Info.plist
+```text
+🌿 ActionExtension/
+├── 🍃 ActionExtension-Bridging-Header.h
+├── 🍃 ActionExtension.entitlements
+├── 🍃 ActionExtensionHandler.swift
+├── 🍃 CZFActionShims.swift
+└── 🍃 Info.plist
+```
 
 </details>
 
 <details><summary>🌿 <b>BundledTweaks/</b> <sub>3 mục</sub></summary>
 
-🍃 CZFKeepAlive.m<br>🍃 CZFKeychainBridge.m<br>🍃 CZFProxy.m
+```text
+🌿 BundledTweaks/
+├── 🍃 CZFKeepAlive.m
+├── 🍃 CZFKeychainBridge.m
+└── 🍃 CZFProxy.m
+```
 
 </details>
 
 <details><summary>🌿 <b>ci/</b> <sub>4 mục</sub></summary>
 
-<details><summary>🌿 <b>sidelc/</b> <sub>2 mục</sub></summary>
-
-🍃 LCAppInfo.plist<br>🍃 LiveWidgetExtension_adhoc.xml
-
-</details>
-
-🍃 build.sh<br>🍃 build_github.sh<br>🍃 prepare_dependencies.sh
+```text
+🌿 ci/
+├── 🌿 sidelc/
+│   ├── 🍃 LCAppInfo.plist
+│   └── 🍃 LiveWidgetExtension_adhoc.xml
+├── 🍃 build.sh
+├── 🍃 build_github.sh
+└── 🍃 prepare_dependencies.sh
+```
 
 </details>
 
 <details><summary>🌿 <b>Dependencies/</b> <sub>1 mục</sub></summary>
 
-🍃 .gitkeep
+```text
+🌿 Dependencies/
+└── 🍃 .gitkeep
+```
 
 </details>
 
 <details><summary>🌿 <b>github/</b> <sub>7 mục</sub></summary>
 
-<details><summary>🌿 <b>ISSUE_TEMPLATE/</b> <sub>3 mục</sub></summary>
-
-🍃 bug_report.yml<br>🍃 compatibility_issue.yml<br>🍃 sidestore_issue.yml
-
-</details>
-
-<details><summary>🌿 <b>workflows/</b> <sub>3 mục</sub></summary>
-
-🍃 build.yml<br>🍃 sync-upstream.yml<br>🍃 update_source.yml
-
-</details>
-
-🍃 FUNDING.yml<br>🍃 update_json.py<br>📊 ⚙️ Config .json: 3 file
+```text
+🌿 github/
+├── 🌿 ISSUE_TEMPLATE/
+│   ├── 🍃 bug_report.yml
+│   ├── 🍃 compatibility_issue.yml
+│   └── 🍃 sidestore_issue.yml
+├── 🌿 workflows/
+│   ├── 🍃 build.yml
+│   ├── 🍃 sync-upstream.yml
+│   └── 🍃 update_source.yml
+├── 🍃 FUNDING.yml
+├── 🍃 update_json.py
+└── [ 📊 ⚙️ Config .json: 3 ]
+```
 
 </details>
 
 <details><summary>🌿 <b>LaunchAppExtension/</b> <sub>6 mục</sub></summary>
 
-🍃 Info.plist<br>🍃 LaunchAppExtension-Bridging-Header.h<br>🍃 LaunchAppExtension.entitlements<br>🍃 LaunchAppExtension.swift<br>🍃 LaunchAppExtensionExtension.swift<br>🍃 utils.m
+```text
+🌿 LaunchAppExtension/
+├── 🍃 Info.plist
+├── 🍃 LaunchAppExtension-Bridging-Header.h
+├── 🍃 LaunchAppExtension.entitlements
+├── 🍃 LaunchAppExtension.swift
+├── 🍃 LaunchAppExtensionExtension.swift
+└── 🍃 utils.m
+```
 
 </details>
 
 <details><summary>🌿 <b>litehook/</b> <sub>1 mục</sub></summary>
 
-🍃 .gitkeep
+```text
+🌿 litehook/
+└── 🍃 .gitkeep
+```
 
 </details>
 
 <details><summary>🌿 <b>LiveContainer/</b> <sub>18 mục</sub></summary>
 
-<details><summary>🌿 <b>LivePlugInSupport/</b> <sub>5 mục</sub></summary>
-
-🍃 LivePlugInServer.h<br>🍃 LivePlugInServer.m<br>🍃 NSExtension+GuestHooks.m<br>🍃 PlugInKitPrivate.h<br>🍃 PrivateXPC.h
-
-</details>
-
-<details><summary>🌿 <b>Tweaks/</b> <sub>16 mục</sub></summary>
-
-🍃 Dead10ccFix.m<br>🍃 DeviceFingerprint.m<br>🍃 Dyld.m<br>🍃 IDFV.m<br>🍃 libproc.h<br>🍃 LocationSpoof.m<br>🍃 mach_excServer.c<br>🍃 mach_excServer.h<br>🍃 NSBundle+FixCydiaSubstrate.m<br>🍃 NSExtension+GuestHooks.m<br>🍃 NSFileManager+GuestHooks.m<br>🍃 NSURLSessionConfiguration+GuestHooks.m<br>🍃 NSUserDefaults.m<br>🍃 proc_info.h<br>🍃 SecItem.m<br>🍃 Tweaks.h
-
-</details>
-
-🍃 dyld_bypass_validation.h<br>🍃 dyld_bypass_validation.m<br>🍃 FoundationPrivate.h<br>🍃 Info.plist<br>🍃 LCBootstrap.m<br>🍃 LCMachOUtils.h<br>🍃 LCMachOUtils.m<br>🍃 LCSharedUtils.h<br>🍃 LCSharedUtils.m<br>🍃 Localization.h<br>🍃 Localization.m<br>🍃 main.c<br>🍃 UIKitPrivate.h<br>🍃 utils.h<br>🍃 utils.m<br>🍃 XPCPrivate.h
+```text
+🌿 LiveContainer/
+├── 🌿 LivePlugInSupport/
+│   ├── 🍃 LivePlugInServer.h
+│   ├── 🍃 LivePlugInServer.m
+│   ├── 🍃 NSExtension+GuestHooks.m
+│   ├── 🍃 PlugInKitPrivate.h
+│   └── 🍃 PrivateXPC.h
+├── 🌿 Tweaks/
+│   └── [ 📊 16 tệp (.m 11, .h 4, .c 1) ]
+└── [ 📊 16 tệp (.h 8, .m 6, .plist 1, .c 1) ]
+```
 
 </details>
 
 <details><summary>🌿 <b>LiveContainer.xcodeproj/</b> <sub>3 mục</sub></summary>
 
-<details><summary>🌿 <b>project.xcworkspace/</b> <sub>2 mục</sub></summary>
-
-<details><summary>🌿 <b>xcshareddata/</b> <sub>1 mục</sub></summary>
-
-🍃 IDEWorkspaceChecks.plist
-
-</details>
-
-🍃 contents.xcworkspacedata
-
-</details>
-
-<details><summary>🌿 <b>xcshareddata/</b> <sub>1 mục</sub></summary>
-
-<details><summary>🌿 <b>xcschemes/</b> <sub>3 mục</sub></summary>
-
-🍃 LiveContainer.xcscheme<br>🍃 LiveContainerSwiftUI.xcscheme<br>🍃 LiveProcess.xcscheme
-
-</details>
-
-</details>
-
-🍃 project.pbxproj
+```text
+🌿 LiveContainer.xcodeproj/
+├── 🌿 project.xcworkspace/
+│   ├── 🌿 xcshareddata/
+│   │   └── 🍃 IDEWorkspaceChecks.plist
+│   └── 🍃 contents.xcworkspacedata
+├── 🌿 xcshareddata/
+│   └── 🌿 xcschemes/
+│       ├── 🍃 LiveContainer.xcscheme
+│       ├── 🍃 LiveContainerSwiftUI.xcscheme
+│       └── 🍃 LiveProcess.xcscheme
+└── 🍃 project.pbxproj
+```
 
 </details>
 
 <details><summary>🌿 <b>LiveContainerShared/</b> <sub>3 mục</sub></summary>
 
-🍃 CZFSingBoxConfig.swift<br>🍃 CZFSingBoxCore.swift<br>🍃 CZFSingBoxProbe.swift
+```text
+🌿 LiveContainerShared/
+├── 🍃 CZFSingBoxConfig.swift
+├── 🍃 CZFSingBoxCore.swift
+└── 🍃 CZFSingBoxProbe.swift
+```
 
 </details>
 
 <details><summary>🌿 <b>LiveContainerSwiftUI/</b> <sub>8 mục</sub></summary>
 
-<details><summary>🌿 <b>App/</b> <sub>2 mục</sub></summary>
-
-🍃 AppDelegate.swift<br>🍃 LiveContainerSwiftUIApp.swift
-
-</details>
-
-<details><summary>🌿 <b>Models/</b> <sub>6 mục</sub></summary>
-
-🍃 BuiltInSideStoreAppInfo.swift<br>🍃 LCAppInfo.h<br>🍃 LCAppInfo.m<br>🍃 LCAppModel.swift<br>🍃 LCContainer.swift<br>🍃 LCStorageManagementModel.swift
-
-</details>
-
-<details><summary>🌿 <b>MultitaskSupport/</b> <sub>20 mục</sub></summary>
-
-🍃 AppSceneViewController.h<br>🍃 AppSceneViewController.m<br>🍃 CZFHitTestLog.h<br>🍃 CZFHitTestLog.m<br>🍃 CZFHitTestState.swift<br>🍃 DecoratedAppSceneViewController.h<br>🍃 DecoratedAppSceneViewController.m<br>🍃 LCStatusBarManager.h<br>🍃 LCStatusBarManager.m<br>🍃 MultitaskAppWindow.swift<br>🍃 MultitaskDockView.swift<br>🍃 MultitaskManager.swift<br>🍃 PiPManager.h<br>🍃 PiPManager.m<br>🍃 ResizeHandleView.h<br>🍃 ResizeHandleView.m<br>🍃 UIKitHooks.m<br>🍃 UIKitPrivate+MultitaskSupport.h<br>🍃 VirtualWindowsHostView.h<br>🍃 VirtualWindowsHostView.m
-
-</details>
-
-<details><summary>🌿 <b>Theme/</b> <sub>2 mục</sub></summary>
-
-🍃 LCTheme.swift<br>🍃 LCThemeColor.swift
-
-</details>
-
-<details><summary>🌿 <b>Utilities/</b> <sub>22 mục</sub></summary>
-
-🍃 archive.h<br>🍃 archive_entry.h<br>🍃 CZFBundleID.swift<br>🍃 CZFHostKeepAlive.swift<br>🍃 CZFLaunchFailureLog.swift<br>🍃 CZFPrewarm.swift<br>🍃 CZFSignatureExpiry.swift<br>🍃 CZFTwoYiUpdateCheck.swift<br>🍃 CZFUpdateCheck.swift<br>🍃 CZFVPNManager.swift<br>🍃 CZFWidgetClearBackground.swift<br>🍃 CZFWidgetSnapshot.swift<br>🍃 IconServices.m<br>🍃 LCLogExporter.swift<br>🍃 LCUtils.h<br>🍃 LCUtils.m<br>🍃 LCUtilsExtensions.swift<br>🍃 OfflineClassicModeProbe.m<br>🍃 Shared.swift<br>🍃 unarchive.h<br>… <i>và 2 tệp khác (.m 1, .swift 1)</i>
-
-</details>
-
-<details><summary>🌿 <b>Views/</b> <sub>8 mục</sub></summary>
-
-<details><summary>🌿 <b>AppList/</b> <sub>9 mục</sub></summary>
-
-<details><summary>🌿 <b>AppSettings/</b> <sub>4 mục</sub></summary>
-
-🍃 LCAppPreferenceView.swift<br>🍃 LCAppSettingsView.swift<br>🍃 LCContainerView.swift<br>🍃 LCSelectContainerView.swift
-
-</details>
-
-<details><summary>🌿 <b>LCAppBanner/</b> <sub>4 mục</sub></summary>
-
-🍃 LCAppBanner.swift<br>🍃 LCAppBannerView.swift<br>🍃 LCAppBannerViewController.swift<br>🍃 LCAppSkeletonBanner.swift
-
-</details>
-
-<details><summary>🌿 <b>Sorting/</b> <sub>3 mục</sub></summary>
-
-🍃 LCAppSortManager.swift<br>🍃 LCAppSortSchemesView.swift<br>🍃 LCCustomSortView.swift
-
-</details>
-
-🍃 CZFAppGridView.swift<br>🍃 CZFLocalIpaFolderView.swift<br>🍃 LCAppListView.swift<br>🍃 LCDownloadView.swift<br>🍃 LCHelpView.swift<br>🍃 LCWebView.swift
-
-</details>
-
-<details><summary>🌿 <b>Settings/</b> <sub>9 mục</sub></summary>
-
-<details><summary>🌿 <b>DataManagement/</b> <sub>4 mục</sub></summary>
-
-🍃 LCDataManagementView.swift<br>🍃 LCStorageManagementSections.swift<br>🍃 LCStorageManagementView.swift<br>🍃 LCStorageOverviewSection.swift
-
-</details>
-
-🍃 CZFWidgetClearBackgroundView.swift<br>🍃 LCEnvironmentCheckView.swift<br>🍃 LCErrorGuideView.swift<br>🍃 LCJITLessDiagnoseView.swift<br>🍃 LCMultiLCManagementView.swift<br>🍃 LCMultitaskSettingView.swift<br>🍃 LCSettingsView.swift<br>🍃 LCThemeColorView.swift
-
-</details>
-
-🍃 CZFQRCodeScannerView.swift<br>🍃 CZFSourceGridView.swift<br>🍃 CZFVPNSettingsView.swift<br>🍃 LCAltStoreSourcesView.swift<br>🍃 LCTabView.swift<br>🍃 LCTweaksView.swift
-
-</details>
-
-🍃 LiveContainerSwiftUI-Bridging-Header.h<br>🍃 ViewApp.intentdefinition
+```text
+🌿 LiveContainerSwiftUI/
+├── 🌿 App/
+│   ├── 🍃 AppDelegate.swift
+│   └── 🍃 LiveContainerSwiftUIApp.swift
+├── 🌿 Models/
+│   ├── 🍃 BuiltInSideStoreAppInfo.swift
+│   ├── 🍃 LCAppInfo.h
+│   ├── 🍃 LCAppInfo.m
+│   ├── 🍃 LCAppModel.swift
+│   ├── 🍃 LCContainer.swift
+│   └── 🍃 LCStorageManagementModel.swift
+├── 🌿 MultitaskSupport/
+│   └── [ 📊 20 tệp (.h 8, .m 8, .swift 4) ]
+├── 🌿 Theme/
+│   ├── 🍃 LCTheme.swift
+│   └── 🍃 LCThemeColor.swift
+├── 🌿 Utilities/
+│   └── [ 📊 22 tệp (.swift 14, .h 4, .m 4) ]
+├── 🌿 Views/
+│   ├── 🌿 AppList/
+│   │   ├── 🌿 AppSettings/
+│   │   │   ├── 🍃 LCAppPreferenceView.swift
+│   │   │   ├── 🍃 LCAppSettingsView.swift
+│   │   │   ├── 🍃 LCContainerView.swift
+│   │   │   └── 🍃 LCSelectContainerView.swift
+│   │   ├── 🌿 LCAppBanner/
+│   │   │   ├── 🍃 LCAppBanner.swift
+│   │   │   ├── 🍃 LCAppBannerView.swift
+│   │   │   ├── 🍃 LCAppBannerViewController.swift
+│   │   │   └── 🍃 LCAppSkeletonBanner.swift
+│   │   ├── 🌿 Sorting/
+│   │   │   ├── 🍃 LCAppSortManager.swift
+│   │   │   ├── 🍃 LCAppSortSchemesView.swift
+│   │   │   └── 🍃 LCCustomSortView.swift
+│   │   ├── 🍃 CZFAppGridView.swift
+│   │   ├── 🍃 CZFLocalIpaFolderView.swift
+│   │   ├── 🍃 LCAppListView.swift
+│   │   ├── 🍃 LCDownloadView.swift
+│   │   ├── 🍃 LCHelpView.swift
+│   │   └── 🍃 LCWebView.swift
+│   ├── 🌿 Settings/
+│   │   ├── 🌿 DataManagement/
+│   │   │   ├── 🍃 LCDataManagementView.swift
+│   │   │   ├── 🍃 LCStorageManagementSections.swift
+│   │   │   ├── 🍃 LCStorageManagementView.swift
+│   │   │   └── 🍃 LCStorageOverviewSection.swift
+│   │   ├── 🍃 CZFWidgetClearBackgroundView.swift
+│   │   ├── 🍃 LCEnvironmentCheckView.swift
+│   │   ├── 🍃 LCErrorGuideView.swift
+│   │   ├── 🍃 LCJITLessDiagnoseView.swift
+│   │   ├── 🍃 LCMultiLCManagementView.swift
+│   │   ├── 🍃 LCMultitaskSettingView.swift
+│   │   ├── 🍃 LCSettingsView.swift
+│   │   └── 🍃 LCThemeColorView.swift
+│   ├── 🍃 CZFQRCodeScannerView.swift
+│   ├── 🍃 CZFSourceGridView.swift
+│   ├── 🍃 CZFVPNSettingsView.swift
+│   ├── 🍃 LCAltStoreSourcesView.swift
+│   ├── 🍃 LCTabView.swift
+│   └── 🍃 LCTweaksView.swift
+├── 🍃 LiveContainerSwiftUI-Bridging-Header.h
+└── 🍃 ViewApp.intentdefinition
+```
 
 </details>
 
 <details><summary>🌿 <b>LiveProcess/</b> <sub>5 mục</sub></summary>
 
-🍃 Info.plist<br>🍃 LivePlugIn.m<br>🍃 LiveProcess.entitlements<br>🍃 main.m<br>🍃 SideStoreLiveProcessHandler.m
+```text
+🌿 LiveProcess/
+├── 🍃 Info.plist
+├── 🍃 LivePlugIn.m
+├── 🍃 LiveProcess.entitlements
+├── 🍃 main.m
+└── 🍃 SideStoreLiveProcessHandler.m
+```
 
 </details>
 
 <details><summary>🌿 <b>Resources/</b> <sub>47 mục</sub></summary>
 
-<details><summary>🌿 <b>ar.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>Assets.xcassets/</b> <sub>13 mục</sub></summary>
-
-<details><summary>🌿 <b>32BitBadgeColor.colorset/</b> <sub>1 mục</sub></summary>
-
-📊 ⚙️ Config .json: 1 file
-
-</details>
-
-<details><summary>🌿 <b>AccentColor.colorset/</b> <sub>1 mục</sub></summary>
-
-📊 ⚙️ Config .json: 1 file
-
-</details>
-
-<details><summary>🌿 <b>AppBannerBG.colorset/</b> <sub>1 mục</sub></summary>
-
-📊 ⚙️ Config .json: 1 file
-
-</details>
-
-<details><summary>🌿 <b>AppIcon.appiconset/</b> <sub>4 mục</sub></summary>
-
-📊 ⚙️ Config .json: 1 file, 🖼️ Ảnh PNG: 3 file
-
-</details>
-
-<details><summary>🌿 <b>AppIconGrey.appiconset/</b> <sub>4 mục</sub></summary>
-
-📊 ⚙️ Config .json: 1 file, 🖼️ Ảnh PNG: 3 file
-
-</details>
-
-<details><summary>🌿 <b>BadgeColor.colorset/</b> <sub>1 mục</sub></summary>
-
-📊 ⚙️ Config .json: 1 file
-
-</details>
-
-<details><summary>🌿 <b>DefaultIcon.imageset/</b> <sub>2 mục</sub></summary>
-
-📊 ⚙️ Config .json: 1 file, 🖼️ Ảnh PNG: 1 file
-
-</details>
-
-<details><summary>🌿 <b>DockAppIcon.imageset/</b> <sub>2 mục</sub></summary>
-
-📊 📸 Ảnh JPG: 1 file, ⚙️ Config .json: 1 file
-
-</details>
-
-<details><summary>🌿 <b>FontColor.colorset/</b> <sub>1 mục</sub></summary>
-
-📊 ⚙️ Config .json: 1 file
-
-</details>
-
-<details><summary>🌿 <b>GitHub.imageset/</b> <sub>3 mục</sub></summary>
-
-📊 ⚙️ Config .json: 1 file, 🖼️ Ảnh PNG: 2 file
-
-</details>
-
-<details><summary>🌿 <b>JITBadgeColor.colorset/</b> <sub>1 mục</sub></summary>
-
-📊 ⚙️ Config .json: 1 file
-
-</details>
-
-<details><summary>🌿 <b>Twitter.imageset/</b> <sub>3 mục</sub></summary>
-
-📊 ⚙️ Config .json: 1 file, 🖼️ Ảnh PNG: 2 file
-
-</details>
-
-📊 ⚙️ Config .json: 1 file
-
-</details>
-
-<details><summary>🌿 <b>ca.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>cs.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>da.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>de.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>el.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>en.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>en_AU.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>en_GB.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>es.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>es_419.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>fi.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>fr.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>fr_CA.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>Frameworks/</b> <sub>1 mục</sub></summary>
-
-<details><summary>🌿 <b>CydiaSubstrate.framework/</b> <sub>3 mục</sub></summary>
-
-🍃 CydiaSubstrate<br>🍃 Info.plist<br>🍃 LICENSE
-
-</details>
-
-</details>
-
-<details><summary>🌿 <b>he.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>hi.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>hr.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>hu.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>id.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>it.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>ja.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>ko.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>ms.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>nl.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>no.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>pl.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>pt_BR.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>pt_PT.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>ro.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>ru.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>Settings.bundle/</b> <sub>1 mục</sub></summary>
-
-🍃 Root.plist
-
-</details>
-
-<details><summary>🌿 <b>sk.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>sv.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>th.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>tr.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>uk.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>vi.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>zh_CN.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>zh_HK.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-<details><summary>🌿 <b>zh_TW.lproj/</b> <sub>1 mục</sub></summary>
-
-🍃 InfoPlist.strings
-
-</details>
-
-🍃 Localizable.xcstrings<br>🍃 universal.js<br>📊 🖼️ Ảnh PNG: 3 file
+```text
+🌿 Resources/
+├── 🌿 ar.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 Assets.xcassets/
+│   ├── 🌿 32BitBadgeColor.colorset/
+│   │   └── [ 📊 ⚙️ Config .json: 1 ]
+│   ├── 🌿 AccentColor.colorset/
+│   │   └── [ 📊 ⚙️ Config .json: 1 ]
+│   ├── 🌿 AppBannerBG.colorset/
+│   │   └── [ 📊 ⚙️ Config .json: 1 ]
+│   ├── 🌿 AppIcon.appiconset/
+│   │   └── [ 📊 ⚙️ Config .json: 1, 🖼️ Ảnh PNG: 3 ]
+│   ├── 🌿 AppIconGrey.appiconset/
+│   │   └── [ 📊 ⚙️ Config .json: 1, 🖼️ Ảnh PNG: 3 ]
+│   ├── 🌿 BadgeColor.colorset/
+│   │   └── [ 📊 ⚙️ Config .json: 1 ]
+│   ├── 🌿 DefaultIcon.imageset/
+│   │   └── [ 📊 ⚙️ Config .json: 1, 🖼️ Ảnh PNG: 1 ]
+│   ├── 🌿 DockAppIcon.imageset/
+│   │   └── [ 📊 📸 Ảnh JPG: 1, ⚙️ Config .json: 1 ]
+│   ├── 🌿 FontColor.colorset/
+│   │   └── [ 📊 ⚙️ Config .json: 1 ]
+│   ├── 🌿 GitHub.imageset/
+│   │   └── [ 📊 ⚙️ Config .json: 1, 🖼️ Ảnh PNG: 2 ]
+│   ├── 🌿 JITBadgeColor.colorset/
+│   │   └── [ 📊 ⚙️ Config .json: 1 ]
+│   ├── 🌿 Twitter.imageset/
+│   │   └── [ 📊 ⚙️ Config .json: 1, 🖼️ Ảnh PNG: 2 ]
+│   └── [ 📊 ⚙️ Config .json: 1 ]
+├── 🌿 ca.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 cs.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 da.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 de.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 el.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 en.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 en_AU.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 en_GB.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 es.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 es_419.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 fi.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 fr.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 fr_CA.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 Frameworks/
+│   └── 🌿 CydiaSubstrate.framework/
+│       ├── 🍃 CydiaSubstrate
+│       ├── 🍃 Info.plist
+│       └── 🍃 LICENSE
+├── 🌿 he.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 hi.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 hr.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 hu.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 id.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 it.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 ja.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 ko.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 ms.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 nl.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 no.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 pl.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 pt_BR.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 pt_PT.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 ro.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 ru.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 Settings.bundle/
+│   └── 🍃 Root.plist
+├── 🌿 sk.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 sv.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 th.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 tr.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 uk.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 vi.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 zh_CN.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 zh_HK.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🌿 zh_TW.lproj/
+│   └── 🍃 InfoPlist.strings
+├── 🍃 Localizable.xcstrings
+├── 🍃 universal.js
+└── [ 📊 🖼️ Ảnh PNG: 3 ]
+```
 
 </details>
 
 <details><summary>🌿 <b>screenshots/</b> <sub>6 mục</sub></summary>
 
-🍃 emptyfile<br>📊 🖼️ Ảnh PNG: 5 file
+```text
+🌿 screenshots/
+├── 🍃 emptyfile
+└── [ 📊 🖼️ Ảnh PNG: 5 ]
+```
 
 </details>
 
 <details><summary>🌿 <b>ShareExtension/</b> <sub>10 mục</sub></summary>
 
-🍃 AssociatedDomainResolver.swift<br>🍃 Info.plist<br>🍃 LCShareExtensionLauncher.h<br>🍃 main.m<br>🍃 ShareExtension-Bridging-Header.h<br>🍃 ShareExtension.entitlements<br>🍃 ShareExtensionHandler.swift<br>🍃 ShareExtensionViewModel.swift<br>🍃 ShareExtensionViews.swift<br>🍃 ShareModels.swift
+```text
+🌿 ShareExtension/
+├── 🍃 AssociatedDomainResolver.swift
+├── 🍃 Info.plist
+├── 🍃 LCShareExtensionLauncher.h
+├── 🍃 main.m
+├── 🍃 ShareExtension-Bridging-Header.h
+├── 🍃 ShareExtension.entitlements
+├── 🍃 ShareExtensionHandler.swift
+├── 🍃 ShareExtensionViewModel.swift
+├── 🍃 ShareExtensionViews.swift
+└── 🍃 ShareModels.swift
+```
 
 </details>
 
 <details><summary>🌿 <b>SideStoreSupport/</b> <sub>10 mục</sub></summary>
 
-🍃 AppIntentsPrivate.h<br>🍃 PrivateIntentRunner.h<br>🍃 PrivateIntentRunner.m<br>🍃 SideStore-Bridging-Header.h<br>🍃 SideStore.swift<br>🍃 SideStoreClient.swift<br>🍃 SideStoreHooks.m<br>🍃 XPCClient.m<br>🍃 XPCServer.h<br>🍃 XPCServer.m
+```text
+🌿 SideStoreSupport/
+├── 🍃 AppIntentsPrivate.h
+├── 🍃 PrivateIntentRunner.h
+├── 🍃 PrivateIntentRunner.m
+├── 🍃 SideStore-Bridging-Header.h
+├── 🍃 SideStore.swift
+├── 🍃 SideStoreClient.swift
+├── 🍃 SideStoreHooks.m
+├── 🍃 XPCClient.m
+├── 🍃 XPCServer.h
+└── 🍃 XPCServer.m
+```
 
 </details>
 
 <details><summary>🌿 <b>SingBoxGo/</b> <sub>2 mục</sub></summary>
 
-<details><summary>🌿 <b>libbox/</b> <sub>3 mục</sub></summary>
-
-🍃 bridge.go<br>🍃 handler.go<br>🍃 platform.go
-
-</details>
-
-🍃 go.mod
+```text
+🌿 SingBoxGo/
+├── 🌿 libbox/
+│   ├── 🍃 bridge.go
+│   ├── 🍃 handler.go
+│   └── 🍃 platform.go
+└── 🍃 go.mod
+```
 
 </details>
 
 <details><summary>🌿 <b>TestJITLess/</b> <sub>1 mục</sub></summary>
 
-🍃 TestJITLess.m
+```text
+🌿 TestJITLess/
+└── 🍃 TestJITLess.m
+```
 
 </details>
 
 <details><summary>🌿 <b>TweakLoader/</b> <sub>5 mục</sub></summary>
 
-🍃 BackgroundTasks.m<br>🍃 DocumentPicker.m<br>🍃 Notification.m<br>🍃 TweakLoader.m<br>🍃 UIKit+GuestHooks.m
+```text
+🌿 TweakLoader/
+├── 🍃 BackgroundTasks.m
+├── 🍃 DocumentPicker.m
+├── 🍃 Notification.m
+├── 🍃 TweakLoader.m
+└── 🍃 UIKit+GuestHooks.m
+```
 
 </details>
 
 <details><summary>🌿 <b>WidgetExtension/</b> <sub>5 mục</sub></summary>
 
-🍃 CZFExpiryWidget.swift<br>🍃 CZFPinnedAppsWidget.swift<br>🍃 Info.plist<br>🍃 WidgetExtension-Bridging-Header.h<br>🍃 WidgetExtension.entitlements
+```text
+🌿 WidgetExtension/
+├── 🍃 CZFExpiryWidget.swift
+├── 🍃 CZFPinnedAppsWidget.swift
+├── 🍃 Info.plist
+├── 🍃 WidgetExtension-Bridging-Header.h
+└── 🍃 WidgetExtension.entitlements
+```
 
 </details>
 
 <details><summary>🌿 <b>xcconfigs/</b> <sub>7 mục</sub></summary>
 
-🍃 ActionExtension.xcconfig<br>🍃 Global.xcconfig<br>🍃 LaunchAppExtension.xcconfig<br>🍃 LiveContainer.xcconfig<br>🍃 LiveProcess.xcconfig<br>🍃 ShareExtension.xcconfig<br>🍃 WidgetExtension.xcconfig
+```text
+🌿 xcconfigs/
+├── 🍃 ActionExtension.xcconfig
+├── 🍃 Global.xcconfig
+├── 🍃 LaunchAppExtension.xcconfig
+├── 🍃 LiveContainer.xcconfig
+├── 🍃 LiveProcess.xcconfig
+├── 🍃 ShareExtension.xcconfig
+└── 🍃 WidgetExtension.xcconfig
+```
 
 </details>
 
 <details><summary>🌿 <b>ZSign/</b> <sub>14 mục</sub></summary>
 
-<details><summary>🌿 <b>common/</b> <sub>16 mục</sub></summary>
-
-🍃 base64.cpp<br>🍃 base64.h<br>🍃 common.h<br>🍃 fs.cpp<br>🍃 fs.h<br>🍃 json.cpp<br>🍃 json.h<br>🍃 log.cpp<br>🍃 log.h<br>🍃 mach-o.h<br>🍃 sha.cpp<br>🍃 sha.h<br>🍃 timer.cpp<br>🍃 timer.h<br>🍃 util.cpp<br>🍃 util.h
+```text
+🌿 ZSign/
+├── 🌿 common/
+│   └── [ 📊 16 tệp (.h 9, .cpp 7) ]
+├── 🍃 archo.cpp
+├── 🍃 archo.h
+├── 🍃 macho.cpp
+├── 🍃 macho.h
+├── 🍃 openssl.cpp
+├── 🍃 openssl.h
+├── 🍃 signing.cpp
+├── 🍃 signing.h
+├── 🍃 Utils.hpp
+├── 🍃 Utils.mm
+├── 🍃 zsign.hpp
+├── 🍃 zsign.mm
+└── 🍃 zsigner.h
+```
 
 </details>
 
-🍃 archo.cpp<br>🍃 archo.h<br>🍃 macho.cpp<br>🍃 macho.h<br>🍃 openssl.cpp<br>🍃 openssl.h<br>🍃 signing.cpp<br>🍃 signing.h<br>🍃 Utils.hpp<br>🍃 Utils.mm<br>🍃 zsign.hpp<br>🍃 zsign.mm<br>🍃 zsigner.h
+```text
+🌿 Zontainer/
+├── 🍃 .gitignore
+├── 🍃 .gitmodules
+├── 🍃 entitlements.catalyst.xml
+├── 🍃 entitlements.xml
+├── 🍃 IOS26_MULTITASK_FIX.md
+├── 🍃 LICENSE
+├── 🍃 README.md
+├── 🍃 SINGBOX-LICENSE-NOTE.md
+└── [ 📊 ⚙️ Config .json: 1 ]
+```
 
 </details>
 
-🍃 .gitignore<br>🍃 .gitmodules<br>🍃 entitlements.catalyst.xml<br>🍃 entitlements.xml<br>🍃 IOS26_MULTITASK_FIX.md<br>🍃 LICENSE<br>🍃 README.md<br>🍃 SINGBOX-LICENSE-NOTE.md<br>📊 ⚙️ Config .json: 1 file
-
-</details>
-
-🍃 .gitignore<br>🍃 .nojekyll<br>🍃 index.html<br>🍃 LICENSE<br>🍃 README.md<br>🍃 Release
+```text
+🌲 Root/
+├── 🍃 .gitignore
+├── 🍃 .nojekyll
+├── 🍃 index.html
+├── 🍃 LICENSE
+├── 🍃 README.md
+└── 🍃 Release
+```
