@@ -1,4 +1,4 @@
-# version: 1.6.1 | 2026-12-17 | info.md trỏ link GitHub Pages tuyệt đối tới tree.html (link tương đối mở ra mã nguồn trên github.com) | trước đó 1.6.0 | 2026-12-17 | tree.html mở dần: chỉ Root + thư mục chính, chạm thư mục để mở nhánh con (tệp là cuối cùng), chạm Root để thu gọn | trước đó 1.5.1 | 2026-12-17 | nhận LOGS_AUTHOR/LOGS_COMMIT_MSG (cho Logs.yaml) | trước đó 1.5.0 | 2026-12-16 | docs/tree.html: đồ thị tương tác (kéo nút, kéo nền, zoom 2 ngón, chạm nút làm nổi nhánh), bỏ tree.svg tĩnh | trước đó 1.3.0 | icon 🌲/🌿/🍃 | 1.2.0 | bỏ docs/.tree_snapshot.json (mốc so sánh lấy từ git HEAD); GIỮ tổng kết theo năm. Bản dùng chung cho repo build + repo kho
+# version: 1.7.0 | 2026-12-17 | info.md: cây chữ gập/mở bằng <details> lồng nhau, thư mục >20 tệp chỉ liệt kê 20 tên + số lượng (info.md 10MB → vài trăm KB) | trước đó 1.6.1 | 2026-12-17 | info.md trỏ link GitHub Pages tuyệt đối tới tree.html (link tương đối mở ra mã nguồn trên github.com) | trước đó 1.6.0 | 2026-12-17 | tree.html mở dần: chỉ Root + thư mục chính, chạm thư mục để mở nhánh con (tệp là cuối cùng), chạm Root để thu gọn | trước đó 1.5.1 | 2026-12-17 | nhận LOGS_AUTHOR/LOGS_COMMIT_MSG (cho Logs.yaml) | trước đó 1.5.0 | 2026-12-16 | docs/tree.html: đồ thị tương tác (kéo nút, kéo nền, zoom 2 ngón, chạm nút làm nổi nhánh), bỏ tree.svg tĩnh | trước đó 1.3.0 | icon 🌲/🌿/🍃 | 1.2.0 | bỏ docs/.tree_snapshot.json (mốc so sánh lấy từ git HEAD); GIỮ tổng kết theo năm. Bản dùng chung cho repo build + repo kho
 # .github/scripts/logs.py
 import os
 import re
@@ -540,53 +540,51 @@ SUMMARY_EXTENSIONS = {
 ICON_ROOT, ICON_DIR, ICON_FILE = "🌲", "🌿", "🍃"
 
 
-def generate_smart_tree(dir_path, prefix=""):
+MAX_FILES_SHOWN = 20     # thư mục nhiều tệp (vd headers/*.h hàng nghìn file): chỉ liệt kê chừng này tên, còn lại gộp thành số lượng
+
+
+def generate_details_tree(dir_path):
+    """
+    Cây thư mục dạng GẬP/MỞ (HTML <details> lồng nhau, GitHub hiển thị được): chạm thư mục để mở nhánh con,
+    tệp nằm cuối cùng. Thư mục quá nhiều tệp chỉ liệt kê MAX_FILES_SHOWN tên đầu + số lượng phần còn lại.
+    """
+    import html as _html
     try:
-        entries = sorted(os.listdir(dir_path))
-    except PermissionError:
+        entries = sorted(os.listdir(dir_path), key=str.lower)
+    except OSError:
         return ""
-
     entries = [e for e in entries if e not in EXCLUDE_DIRS]
-
-    lines = []
-    files_to_summarize = {}
-    items_to_show = []
-
-    for entry in entries:
-        full_path = os.path.join(dir_path, entry)
-        if os.path.isdir(full_path):
-            items_to_show.append((entry, True))
+    dirs = [e for e in entries if os.path.isdir(os.path.join(dir_path, e))]
+    files, summary = [], {}
+    for e in entries:
+        if e in dirs:
+            continue
+        ext = os.path.splitext(e.lower())[1]
+        if ext in SUMMARY_EXTENSIONS:
+            summary[ext] = summary.get(ext, 0) + 1
         else:
-            _, ext = os.path.splitext(entry.lower())
-            if ext in SUMMARY_EXTENSIONS:
-                files_to_summarize[ext] = files_to_summarize.get(ext, 0) + 1
-            else:
-                items_to_show.append((entry, False))
+            files.append(e)
 
-    summary_parts = []
-    for ext, count in sorted(files_to_summarize.items()):
-        summary_parts.append(f"{SUMMARY_EXTENSIONS[ext]}: {count} file")
+    parts = []
+    for d in dirs:
+        sub = generate_details_tree(os.path.join(dir_path, d))
+        n_items = sum(1 for _ in os.scandir(os.path.join(dir_path, d))) if os.path.isdir(os.path.join(dir_path, d)) else 0
+        parts.append(f"<details><summary>{ICON_DIR} <b>{_html.escape(d)}/</b> <sub>{n_items} mục</sub></summary>\n\n{sub}\n\n</details>")
 
-    count = len(items_to_show)
-    for i, (item, is_dir) in enumerate(items_to_show):
-        is_last_item = (i == count - 1) and (not summary_parts)
-        connector = "└── " if is_last_item else "├── "
-
-        if is_dir:
-            lines.append(f"{prefix}{connector}{ICON_DIR} {item}/")
-            new_prefix = prefix + ("    " if is_last_item else "│   ")
-            subtree = generate_smart_tree(os.path.join(dir_path, item), new_prefix)
-            if subtree:
-                lines.append(subtree)
-        else:
-            lines.append(f"{prefix}{connector}{ICON_FILE} {item}")
-
-    if summary_parts:
-        connector = "└── "
-        summary_str = f"[ 📊 Số lượng: {', '.join(summary_parts)} ]"
-        lines.append(f"{prefix}{connector}{summary_str}")
-
-    return "\n".join([l for l in lines if l.strip()])
+    lines = [f"{ICON_FILE} {_html.escape(f)}" for f in files[:MAX_FILES_SHOWN]]
+    rest = files[MAX_FILES_SHOWN:]
+    if rest:
+        by_ext = {}
+        for f in rest:
+            ext = os.path.splitext(f.lower())[1] or "(không đuôi)"
+            by_ext[ext] = by_ext.get(ext, 0) + 1
+        top = ", ".join(f"{e} {n}" for e, n in sorted(by_ext.items(), key=lambda kv: -kv[1])[:4])
+        lines.append(f"… <i>và {len(rest)} tệp khác ({_html.escape(top)})</i>")
+    if summary:
+        lines.append("📊 " + ", ".join(f"{SUMMARY_EXTENSIONS[e]}: {n} file" for e, n in sorted(summary.items())))
+    if lines:
+        parts.append("<br>".join(lines))
+    return "\n\n".join(parts)
 
 
 # ==========================================
@@ -760,6 +758,8 @@ def generate_graph_html():
         f.write(html)
 
 
+
+
 def build_recent_dir_changes_note(dir_diff):
     """
     Dòng tóm tắt thay đổi thư mục gần nhất, hiển thị ngay trong info.md để
@@ -791,19 +791,18 @@ def graph_page_url():
 
 
 def generate_tree(dir_diff):
-    tree_content = generate_smart_tree(".")
+    tree_content = generate_details_tree(".")
     with open("docs/info.md", "w", encoding="utf-8") as f:
         time_str = now_hanoi().strftime("%d/%m/%Y %H:%M:%S")
 
         f.write("# 📂 CẤU TRÚC HỆ THỐNG\n")
         f.write(f"⏱️ *Cập nhật tự động lúc: {time_str} (Giờ Hà Nội)*\n\n")
-        f.write(f"*{ICON_ROOT} gốc · {ICON_DIR} thư mục (cành) · {ICON_FILE} tệp (lá)*\n\n")
+        f.write(f"*{ICON_ROOT} gốc · {ICON_DIR} thư mục (cành, chạm để mở/gập) · {ICON_FILE} tệp (lá)*\n\n")
         f.write(build_recent_dir_changes_note(dir_diff))
         f.write(f"🕸️ **[Mở đồ thị tương tác]({graph_page_url()})** *(phải mở bằng link GitHub Pages này; mở file trên github.com chỉ thấy mã)*\n\n")
-        f.write("<details><summary>Xem dạng cây chữ</summary>\n\n")
-        f.write(f"```text\n{ICON_ROOT} Root/\n")
+        f.write(f"## {ICON_ROOT} Root\n\n")
         f.write(tree_content)
-        f.write("\n```\n\n</details>\n")
+        f.write("\n")
 
 
 # ==========================================
