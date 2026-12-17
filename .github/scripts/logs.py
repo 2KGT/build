@@ -1,4 +1,4 @@
-# version: 1.6.0 | 2026-12-17 | tree.html mở dần: chỉ Root + thư mục chính, chạm thư mục để mở nhánh con (tệp là cuối cùng), chạm Root để thu gọn | trước đó 1.5.1 | 2026-12-17 | nhận LOGS_AUTHOR/LOGS_COMMIT_MSG (cho Logs.yaml) | trước đó 1.5.0 | 2026-12-16 | docs/tree.html: đồ thị tương tác (kéo nút, kéo nền, zoom 2 ngón, chạm nút làm nổi nhánh), bỏ tree.svg tĩnh | trước đó 1.3.0 | icon 🌲/🌿/🍃 | 1.2.0 | bỏ docs/.tree_snapshot.json (mốc so sánh lấy từ git HEAD); GIỮ tổng kết theo năm. Bản dùng chung cho repo build + repo kho
+# version: 1.6.1 | 2026-12-17 | info.md trỏ link GitHub Pages tuyệt đối tới tree.html (link tương đối mở ra mã nguồn trên github.com) | trước đó 1.6.0 | 2026-12-17 | tree.html mở dần: chỉ Root + thư mục chính, chạm thư mục để mở nhánh con (tệp là cuối cùng), chạm Root để thu gọn | trước đó 1.5.1 | 2026-12-17 | nhận LOGS_AUTHOR/LOGS_COMMIT_MSG (cho Logs.yaml) | trước đó 1.5.0 | 2026-12-16 | docs/tree.html: đồ thị tương tác (kéo nút, kéo nền, zoom 2 ngón, chạm nút làm nổi nhánh), bỏ tree.svg tĩnh | trước đó 1.3.0 | icon 🌲/🌿/🍃 | 1.2.0 | bỏ docs/.tree_snapshot.json (mốc so sánh lấy từ git HEAD); GIỮ tổng kết theo năm. Bản dùng chung cho repo build + repo kho
 # .github/scripts/logs.py
 import os
 import re
@@ -779,6 +779,17 @@ def build_recent_dir_changes_note(dir_diff):
     return "📝 *Thay đổi thư mục so với lần quét trước: " + ", ".join(parts) + "* — xem chi tiết tại `docs/CHANGELOG.md`\n\n"
 
 
+def graph_page_url():
+    """Link GitHub Pages tới docs/tree.html (github.com chỉ hiện mã nguồn). Ngoài Actions → link tương đối."""
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    if "/" not in repo:
+        return "tree.html"
+    owner, name = repo.split("/", 1)
+    host = f"https://{owner.lower()}.github.io"
+    base = host if name.lower() == f"{owner.lower()}.github.io" else f"{host}/{name}"
+    return f"{base}/docs/tree.html"
+
+
 def generate_tree(dir_diff):
     tree_content = generate_smart_tree(".")
     with open("docs/info.md", "w", encoding="utf-8") as f:
@@ -788,7 +799,7 @@ def generate_tree(dir_diff):
         f.write(f"⏱️ *Cập nhật tự động lúc: {time_str} (Giờ Hà Nội)*\n\n")
         f.write(f"*{ICON_ROOT} gốc · {ICON_DIR} thư mục (cành) · {ICON_FILE} tệp (lá)*\n\n")
         f.write(build_recent_dir_changes_note(dir_diff))
-        f.write("🕸️ **[Mở đồ thị tương tác](tree.html)** *(mở qua GitHub Pages mới kéo/zoom được)*\n\n")
+        f.write(f"🕸️ **[Mở đồ thị tương tác]({graph_page_url()})** *(phải mở bằng link GitHub Pages này; mở file trên github.com chỉ thấy mã)*\n\n")
         f.write("<details><summary>Xem dạng cây chữ</summary>\n\n")
         f.write(f"```text\n{ICON_ROOT} Root/\n")
         f.write(tree_content)
