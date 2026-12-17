@@ -1,4 +1,4 @@
-# version: 1.9.1 | 2026-12-17 | thanh Giãn cách xuống dưới hàng nút (ẩn ở tab Cây); tab Cây: Vừa khung → Mở hết; info.md: cây tóm gọn 1 khối (2 cấp) giống tab Cây | trước đó 1.9.0 | 2026-12-17 | đồ thị: thanh Giãn cách + tự co dãn theo số nút + chống chồng nút + nút Vừa khung + nhãn số lượng/loại tệp; info.md & tab Cây: chỉ thư mục kèm số lượng + loại tệp (SHOW_FILE_NAMES=False), gọn hơn | trước đó 1.8.0 | 2026-12-17 | tree.html có 2 chế độ (Đồ thị + Cây thẳng ├── └── chạm mở/đóng, dùng chung trạng thái mở); tệp chính hiện tên, tệp phụ (thư mục >15 tệp, ảnh/.deb/.ipa/.json) chỉ hiện số lượng, áp dụng cả info.md | trước đó 1.7.1 | 2026-12-17 | info.md: 2 cấp đầu gập/mở, bên trong vẽ lại đường kẻ ├── │ └── nối thư mục với tệp | trước đó 1.7.0 | 2026-12-17 | info.md: cây chữ gập/mở bằng <details> lồng nhau, thư mục >20 tệp chỉ liệt kê 20 tên + số lượng (info.md 10MB → vài trăm KB) | trước đó 1.6.1 | 2026-12-17 | info.md trỏ link GitHub Pages tuyệt đối tới tree.html (link tương đối mở ra mã nguồn trên github.com) | trước đó 1.6.0 | 2026-12-17 | tree.html mở dần: chỉ Root + thư mục chính, chạm thư mục để mở nhánh con (tệp là cuối cùng), chạm Root để thu gọn | trước đó 1.5.1 | 2026-12-17 | nhận LOGS_AUTHOR/LOGS_COMMIT_MSG (cho Logs.yaml) | trước đó 1.5.0 | 2026-12-16 | docs/tree.html: đồ thị tương tác (kéo nút, kéo nền, zoom 2 ngón, chạm nút làm nổi nhánh), bỏ tree.svg tĩnh | trước đó 1.3.0 | icon 🌲/🌿/🍃 | 1.2.0 | bỏ docs/.tree_snapshot.json (mốc so sánh lấy từ git HEAD); GIỮ tổng kết theo năm. Bản dùng chung cho repo build + repo kho
+# version: 2.0.0 | 2026-12-17 | giao diện tree.html thiết kế lại (header thẻ, tab phân đoạn, nút đều, chip chú thích, thẻ thông tin khi chạm, bán kính nút theo nhãn); info.md gọn | trước đó 1.9.1 | 2026-12-17 | thanh Giãn cách xuống dưới hàng nút (ẩn ở tab Cây); tab Cây: Vừa khung → Mở hết; info.md: cây tóm gọn 1 khối (2 cấp) giống tab Cây | trước đó 1.9.0 | 2026-12-17 | đồ thị: thanh Giãn cách + tự co dãn theo số nút + chống chồng nút + nút Vừa khung + nhãn số lượng/loại tệp; info.md & tab Cây: chỉ thư mục kèm số lượng + loại tệp (SHOW_FILE_NAMES=False), gọn hơn | trước đó 1.8.0 | 2026-12-17 | tree.html có 2 chế độ (Đồ thị + Cây thẳng ├── └── chạm mở/đóng, dùng chung trạng thái mở); tệp chính hiện tên, tệp phụ (thư mục >15 tệp, ảnh/.deb/.ipa/.json) chỉ hiện số lượng, áp dụng cả info.md | trước đó 1.7.1 | 2026-12-17 | info.md: 2 cấp đầu gập/mở, bên trong vẽ lại đường kẻ ├── │ └── nối thư mục với tệp | trước đó 1.7.0 | 2026-12-17 | info.md: cây chữ gập/mở bằng <details> lồng nhau, thư mục >20 tệp chỉ liệt kê 20 tên + số lượng (info.md 10MB → vài trăm KB) | trước đó 1.6.1 | 2026-12-17 | info.md trỏ link GitHub Pages tuyệt đối tới tree.html (link tương đối mở ra mã nguồn trên github.com) | trước đó 1.6.0 | 2026-12-17 | tree.html mở dần: chỉ Root + thư mục chính, chạm thư mục để mở nhánh con (tệp là cuối cùng), chạm Root để thu gọn | trước đó 1.5.1 | 2026-12-17 | nhận LOGS_AUTHOR/LOGS_COMMIT_MSG (cho Logs.yaml) | trước đó 1.5.0 | 2026-12-16 | docs/tree.html: đồ thị tương tác (kéo nút, kéo nền, zoom 2 ngón, chạm nút làm nổi nhánh), bỏ tree.svg tĩnh | trước đó 1.3.0 | icon 🌲/🌿/🍃 | 1.2.0 | bỏ docs/.tree_snapshot.json (mốc so sánh lấy từ git HEAD); GIỮ tổng kết theo năm. Bản dùng chung cho repo build + repo kho
 # .github/scripts/logs.py
 import os
 import re
@@ -559,7 +559,7 @@ def _scan_entries(dir_path):
             dirs.append(e)
             continue
         files.append(e)
-        ext = os.path.splitext(e.lower())[1] or "(không đuôi)"
+        ext = os.path.splitext(e.lower())[1] or "không đuôi"
         exts[ext] = exts.get(ext, 0) + 1
     return dirs, files, exts
 
@@ -574,6 +574,15 @@ def _ext_text(exts, top=4):
     return f"{total} tệp ({txt})"
 
 
+def _ext_short(exts, top=3):
+    """'18 tệp · .py .yaml +1' — gọn, dùng cho dòng cây (số lượng từng loại xem ở khung chi tiết của tree.html)."""
+    total = sum(exts.values())
+    if not total:
+        return ""
+    items = sorted(exts.items(), key=lambda kv: (-kv[1], kv[0]))
+    return f"{total} tệp · " + " ".join(e for e, _ in items[:top]) + (f" +{len(items) - top}" if len(items) > top else "")
+
+
 def _split_files(files, exts):
     """(tên tệp được liệt kê, chuỗi số lượng+loại). Mặc định không liệt kê tên (SHOW_FILE_NAMES=False)."""
     names = list(files) if SHOW_FILE_NAMES and len(files) <= MAX_FILES_SHOWN else []
@@ -581,8 +590,8 @@ def _split_files(files, exts):
 
 
 def _dir_label(name, exts):
-    text = _ext_text(exts)
-    return f"📁 {name}/" + (f"  · {text}" if text else "")
+    text = _ext_short(exts)
+    return f"📁 {name}/" + (f"  {text}" if text else "")
 
 
 def _tree_lines(dir_path, prefix="", depth=1):
@@ -600,7 +609,7 @@ def _tree_lines(dir_path, prefix="", depth=1):
         sub = os.path.join(dir_path, name)
         sd, _sf, sx = _scan_entries(sub)
         if depth >= INFO_MAX_DEPTH:
-            out.append(f"{prefix}{conn}{_dir_label(name, sx)}" + (f"  [{len(sd)} thư mục]" if sd else ""))
+            out.append(f"{prefix}{conn}{_dir_label(name, sx)}" + (f"  ▸{len(sd)}" if sd else ""))
         else:
             out.append(f"{prefix}{conn}{_dir_label(name, sx)}")
             out += _tree_lines(sub, prefix + cont, depth + 1)
@@ -614,8 +623,8 @@ def _code(lines):
 def generate_summary_tree():
     """Cây tóm gọn cho info.md (giống tab "Cây" của tree.html lúc mới mở): một khối, chỉ thư mục + số lượng/loại tệp."""
     _d, _f, exts = _scan_entries(".")
-    text = _ext_text(exts)
-    return _code([f"{ICON_ROOT} Root/" + (f"  · {text}" if text else "")] + _tree_lines("."))
+    text = _ext_short(exts)
+    return _code([f"{ICON_ROOT} Root/" + (f"  {text}" if text else "")] + _tree_lines("."))
 
 
 # ==========================================
@@ -662,7 +671,7 @@ def _graph_scan(path, depth):
         else:
             g, color = _graph_group(e)
             node["groups"].setdefault(g, [color, 0])[1] += 1
-            ext = os.path.splitext(e.lower())[1] or "(không đuôi)"
+            ext = os.path.splitext(e.lower())[1] or "không đuôi"
             node["exts"][ext] = node["exts"].get(ext, 0) + 1
             node["gext"].setdefault(g, {})[ext] = node["gext"].setdefault(g, {}).get(ext, 0) + 1
             if SHOW_FILE_NAMES:
@@ -689,7 +698,8 @@ def _graph_flatten(node, parent, path, depth, nodes):
     names, text = _split_files(sorted(node["files"], key=str.lower), node["exts"])
     nodes.append({"id": i, "p": parent, "k": "dir", "name": node["name"], "path": full, "d": depth,
                   "nd": len(node["dirs"]), "nf": sum(node["exts"].values()),
-                  "fl": names, "fs": text})
+                  "fl": names, "fs": text, "ft": _ext_short(node["exts"]),
+                  "ex": sorted(node["exts"].items(), key=lambda kv: (-kv[1], kv[0]))[:8]})
     total = sum(n for _, n in node["groups"].values())
     for g, (color, n) in sorted(node["groups"].items(), key=lambda kv: -kv[1][1])[:6]:
         gx = sorted(node["gext"].get(g, {}).items(), key=lambda kv: (-kv[1], kv[0]))
@@ -703,44 +713,68 @@ def _graph_flatten(node, parent, path, depth, nodes):
 
 GRAPH_HTML = r"""<!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Đồ thị cấu trúc hệ thống</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>Cấu trúc hệ thống</title>
 <style>
-html,body{margin:0;height:100%;background:#1c1c1e;color:#e5e5e7;font:13px -apple-system,system-ui,sans-serif;overflow:hidden}
+:root{--bg:#0f1115;--sf:#181b22;--sf2:#20242d;--bd:#2a2f3a;--ac:#4c8dff;--tx:#e6e8ee;--mu:#8b93a1;--hh:150px}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%}
 svg{width:100%;height:100%;touch-action:none;display:block;user-select:none;-webkit-user-select:none}
-#top{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:5}
-#leg span{display:inline-block;margin:0 10px 4px 0}#leg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
-#hint{color:#8e8e93;font-size:12px;margin-bottom:4px}
-button{pointer-events:auto;background:#2c2c2e;color:#5ea0ff;border:1px solid #3b82f6;border-radius:8px;padding:6px 10px;font-size:12px}
-#info{position:fixed;left:12px;right:12px;bottom:14px;background:#2c2c2e;border-radius:12px;padding:10px 12px;display:none;line-height:1.5}
 text{pointer-events:none}
-#rt{display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}#lt{max-width:calc(100% - 200px)}
-#spw{pointer-events:auto;white-space:nowrap}#sp{width:120px;vertical-align:middle;accent-color:#3b82f6}#spl{font-size:12px;color:#8e8e93}
-#btns{pointer-events:auto;display:flex;gap:6px}
-#btns button.on{background:#3b82f6;color:#fff}
-#tree{position:fixed;inset:0;z-index:1;overflow:auto;padding:128px 12px 40px;display:none;font:13px/1.9 ui-monospace,Menlo,Consolas,monospace;-webkit-overflow-scrolling:touch}
-#tree .r{white-space:pre;color:#d0d0d0}#tree .d{color:#5ea0ff;cursor:pointer}#tree .s{color:#8e8e93}
+button{font:inherit;color:var(--tx);background:var(--sf2);border:1px solid var(--bd);border-radius:10px;height:34px;padding:0 12px;white-space:nowrap;cursor:pointer}
+button:active{background:var(--bd)}
+#bar{position:fixed;top:0;left:0;right:0;z-index:5;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:rgba(15,17,21,.94);border-bottom:1px solid var(--bd);display:flex;flex-direction:column;gap:10px}
+.r1,.r2{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ttl{min-width:0}.ttl b{display:block;font-size:16px;font-weight:650;letter-spacing:.1px}.ttl span{display:block;font-size:12px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg{display:flex;background:var(--sf);border:1px solid var(--bd);border-radius:11px;padding:3px;flex:none}
+.seg button{border:0;background:transparent;height:30px;border-radius:8px;color:var(--mu);font-weight:600}
+.seg button.on{background:var(--ac);color:#fff}
+.acts{display:flex;gap:8px;flex:none}
+#spw{white-space:nowrap;flex:none;display:flex;align-items:center;gap:8px;color:var(--mu);font-size:12px;min-width:0}
+#sp{width:96px;accent-color:var(--ac);margin:0}
+#leg{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}#leg::-webkit-scrollbar{display:none}
+#leg span{flex:none;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mu);background:var(--sf);border:1px solid var(--bd);border-radius:999px;padding:3px 10px}
+#leg i{width:8px;height:8px;border-radius:50%}
+#hint{position:fixed;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));text-align:center;font-size:12px;color:var(--mu);pointer-events:none}
+#info{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:6;background:var(--sf);border:1px solid var(--bd);border-radius:16px;padding:14px 16px;display:none;box-shadow:0 8px 28px rgba(0,0,0,.45)}
+#info .p{font-weight:650;font-size:15px;word-break:break-all;padding-right:28px}#info .m{color:var(--mu);font-size:13px;margin-top:3px}
+#info .c{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}#info .c span{background:var(--sf2);border:1px solid var(--bd);border-radius:999px;padding:2px 10px;font-size:12px}
+#info .x{position:absolute;top:8px;right:8px;width:30px;height:30px;padding:0;border:0;background:transparent;color:var(--mu);font-size:16px}
+#tree{position:fixed;inset:0;z-index:1;overflow:auto;padding:calc(var(--hh) + 10px) 12px 40px;display:none;-webkit-overflow-scrolling:touch;font:12.5px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+#tree .r{white-space:pre;height:30px;display:flex;align-items:center;border-radius:8px;width:max-content;min-width:100%}
+#tree .r.d{cursor:pointer}#tree .r.d:active{background:var(--sf2)}
+#tree .pf{color:#4a5160}#tree .nm{color:var(--tx)}#tree .d .nm{color:#8db6ff;font-weight:600}#tree .st{color:var(--mu);margin-left:8px;font-size:11.5px}
+#ts{position:fixed;right:12px;top:calc(var(--hh) + 6px);font-size:10px;color:#566;z-index:2;pointer-events:none}
 </style></head><body>
 <svg id="s"><g id="v"><g id="L"></g><g id="N"></g></g></svg>
-<div id="top"><div id="lt"><div id="hint">Chạm thư mục để mở/đóng · chạm Root để thu gọn</div><div id="leg">__LEGEND__</div></div>
-<div id="rt"><div id="btns"><button id="tg" class="on">Đồ thị</button><button id="tt">Cây</button><button id="fit">Vừa khung</button><button id="re">Thu gọn</button></div>
-<div id="spw"><span id="spl">Giãn cách</span> <input id="sp" type="range" min="50" max="260" value="100"></div></div></div>
-<div id="info"></div>
 <div id="tree"></div>
-<div style="position:fixed;right:12px;bottom:4px;font-size:10px;color:#777">__TIME__</div>
+<div id="bar">
+ <div class="r1"><div class="ttl"><b>Cấu trúc hệ thống</b><span>__SUB__</span></div>
+  <div class="seg"><button id="tg" class="on">Đồ thị</button><button id="tt">Cây</button></div></div>
+ <div class="r2"><div class="acts"><button id="fit">Vừa khung</button><button id="re">Thu gọn</button></div>
+  <div id="spw"><span>Giãn cách</span><input id="sp" type="range" min="50" max="260" value="100"></div></div>
+ <div id="leg">__LEGEND__</div>
+</div>
+<div id="hint">Chạm thư mục để mở/đóng · Root để thu gọn · __TIME__</div>
+<div id="info"><button class="x" id="ix">✕</button><div id="ib"></div></div>
 <script>
 const D=__DATA__,NS="http://www.w3.org/2000/svg",svg=document.getElementById("s"),V=document.getElementById("v"),
-LG=document.getElementById("L"),NG=document.getElementById("N"),info=document.getElementById("info");
-let W=innerWidth,H=innerHeight,tx=W/2,ty=H/2,k=Math.min(1,W/520),alpha=1,open=new Set([0]),act=[],sp=1,fitT=0;
-const nodes=D.map(n=>Object.assign(n,{x:0,y:0,vx:0,vy:0,vis:false,r:n.k==="leaf"?8:(n.id===0?30:27),cr:n.k==="leaf"?22:(n.id===0?34:31)}));
+LG=document.getElementById("L"),NG=document.getElementById("N"),info=document.getElementById("info"),ib=document.getElementById("ib"),
+bar=document.getElementById("bar"),hint=document.getElementById("hint");
+let W=innerWidth,H=innerHeight,tx=W/2,ty=H/2+60,k=Math.min(1,W/520),alpha=1,open=new Set([0]),act=[],sp=1,fitT=0,mode="graph";
+function setHH(){document.documentElement.style.setProperty("--hh",bar.offsetHeight+"px")}
+const nodes=D.map(n=>{const lab=n.k==="dir"?(n.name.length>11?n.name.slice(0,10)+"…":n.name):"",
+ r=n.k==="leaf"?7:(n.id===0?30:Math.max(24,Math.min(40,lab.length*3.4+14)));
+ return Object.assign(n,{x:0,y:0,vx:0,vy:0,vis:false,lab:lab,r:r,cr:n.k==="leaf"?24:r+9})});
 const kids=nodes.map(()=>[]);nodes.forEach(n=>{if(n.p!==null&&n.p!==undefined)kids[n.p].push(n.id)});
 function mk(t,a){const e=document.createElementNS(NS,t);for(const q in a)e.setAttribute(q,a[q]);return e}
-nodes.forEach(n=>{if(n.p===null||n.p===undefined)return;n.line=mk("line",{stroke:n.k==="leaf"?n.c:"#3b82f6","stroke-opacity":.5,"stroke-width":1.5});LG.appendChild(n.line)});
+nodes.forEach(n=>{if(n.p===null||n.p===undefined)return;n.line=mk("line",{stroke:n.k==="leaf"?n.c:"#4c8dff","stroke-opacity":n.k==="leaf"?.45:.38,"stroke-width":1.4});LG.appendChild(n.line)});
 nodes.forEach((n,i)=>{const g=mk("g",{"data-i":i});
- if(n.k==="leaf"){g.appendChild(mk("circle",{r:n.r,fill:n.c}));const t=mk("text",{y:-12,"text-anchor":"middle","font-size":10,fill:"#d0d0d0"});t.textContent=n.name+" "+n.xt;g.appendChild(t)}
- else{const root=n.id===0;n.ring=mk("circle",{r:n.r,fill:root?"#3b82f6":"#1c1c1e",stroke:"#3b82f6","stroke-width":2});g.appendChild(n.ring);
-  const t=mk("text",{y:4,"text-anchor":"middle","font-size":11,"font-weight":600,fill:root?"#fff":"#5ea0ff"});t.textContent=n.name.length>9?n.name.slice(0,8)+"…":n.name;g.appendChild(t);
-  n.badge=mk("text",{y:n.r+13,"text-anchor":"middle","font-size":10,fill:"#8e8e93"});g.appendChild(n.badge)}
+ if(n.k==="leaf"){g.appendChild(mk("circle",{r:n.r,fill:n.c}));const t=mk("text",{y:-12,"text-anchor":"middle","font-size":10,fill:"#aab1bf"});t.textContent=n.name+" "+n.xt;g.appendChild(t)}
+ else{const root=n.id===0;n.ring=mk("circle",{r:n.r,fill:root?"#4c8dff":"#181b22",stroke:"#4c8dff","stroke-width":root?0:1.6});g.appendChild(n.ring);
+  const t=mk("text",{y:4,"text-anchor":"middle","font-size":11,"font-weight":600,fill:root?"#fff":"#9cc0ff"});t.textContent=n.lab;g.appendChild(t);
+  n.badge=mk("text",{y:n.r+14,"text-anchor":"middle","font-size":10,fill:"#8b93a1"});g.appendChild(n.badge)}
  g.style.display="none";if(n.line)n.line.style.display="none";n.el=g;NG.appendChild(g)});
 function relayout(){
  act=[];
@@ -752,14 +786,14 @@ function relayout(){
   if(n.vis)act.push(n);
   if(n.k==="dir"){const kc=kids[n.id].length,closed=kc>0&&!open.has(n.id);
    n.ring.setAttribute("stroke-dasharray",closed?"4 3":"");n.badge.textContent=closed?"+"+kc:""}}
- alpha=1;clearTimeout(fitT);fitT=setTimeout(()=>{if(mode==="graph")fitView(true)},900)}   // mở thêm nhánh mà tràn khung → tự thu nhỏ vừa màn hình
+ alpha=1;clearTimeout(fitT);fitT=setTimeout(()=>{if(mode==="graph")fitView(true)},900)}
 function tick(){
  if(mode!=="graph"){requestAnimationFrame(tick);return}
- const N=act.length,F=sp*Math.min(2.2,1+Math.max(0,N-12)*.03),F2=F*F;   // F: càng nhiều nút / kéo thanh Giãn cách càng thưa
+ const N=act.length,F=sp*Math.min(2.2,1+Math.max(0,N-12)*.03),F2=F*F;
  for(let i=0;i<N;i++){const a=act[i];for(let j=i+1;j<N;j++){const b=act[j];let dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy+.01;
   const lim=90000*F2;if(d2>lim)continue;const f=(a.k==="leaf"||b.k==="leaf"?1100:3600)*F2/d2,d=Math.sqrt(d2);dx=dx/d*f;dy=dy/d*f;a.vx+=dx;a.vy+=dy;b.vx-=dx;b.vy-=dy;
-  const md=a.cr+b.cr,dd=Math.sqrt(d2);if(dd<md&&!(a.fixed&&b.fixed)){const push=(md-dd)/2/dd,px=(a.x-b.x)*push,py=(a.y-b.y)*push;if(!a.fixed){a.x+=px;a.y+=py}if(!b.fixed){b.x-=px;b.y-=py}}}}   // chống dính: không cho 2 nút chồng/sát nhau
- for(const n of act){if(n.p===null||n.p===undefined)continue;const p=nodes[n.p],rest=(n.k==="leaf"?46:105)*F;
+  const md=a.cr+b.cr;if(d<md&&!(a.fixed&&b.fixed)){const push=(md-d)/2/d,px=(a.x-b.x)*push,py=(a.y-b.y)*push;if(!a.fixed){a.x+=px;a.y+=py}if(!b.fixed){b.x-=px;b.y-=py}}}}
+ for(const n of act){if(n.p===null||n.p===undefined)continue;const p=nodes[n.p],rest=(n.k==="leaf"?50:110)*F;
   let dx=n.x-p.x,dy=n.y-p.y,d=Math.sqrt(dx*dx+dy*dy)||1,f=(d-rest)*.04;dx=dx/d*f;dy=dy/d*f;n.vx-=dx;n.vy-=dy;p.vx+=dx;p.vy+=dy}
  for(const n of act){n.vx-=n.x*.003;n.vy-=n.y*.003;if(n.fixed){n.vx=n.vy=0;continue}
   n.vx*=.82;n.vy*=.82;n.x+=n.vx*alpha;n.y+=n.vy*alpha}
@@ -770,8 +804,8 @@ function tick(){
 function fitView(onlyShrink){
  if(!act.length)return;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
  for(const n of act){x0=Math.min(x0,n.x-n.cr);x1=Math.max(x1,n.x+n.cr);y0=Math.min(y0,n.y-n.cr);y1=Math.max(y1,n.y+n.cr)}
- const m=24,top=128,bw=x1-x0,bh=y1-y0,nk=Math.min(2,(W-2*m)/bw,(H-top-m)/bh);
- if(onlyShrink&&nk>=k)return;k=Math.max(.25,nk);tx=W/2-(x0+x1)/2*k;ty=top+(H-top-m)/2-(y0+y1)/2*k;view()}
+ const m=20,top=bar.offsetHeight+14,bot=44,bw=x1-x0,bh=y1-y0,nk=Math.min(2,(W-2*m)/bw,(H-top-bot)/bh);
+ if(onlyShrink&&nk>=k)return;k=Math.max(.25,nk);tx=W/2-(x0+x1)/2*k;ty=top+(H-top-bot)/2-(y0+y1)/2*k;view()}
 function view(){V.setAttribute("transform","translate("+tx+","+ty+") scale("+k+")")}
 function w2(e){const r=svg.getBoundingClientRect();return{x:(e.clientX-r.left-tx)/k,y:(e.clientY-r.top-ty)/k}}
 function zoom(f,cx,cy){const nk=Math.min(4,Math.max(.25,k*f));tx=cx-(cx-tx)*nk/k;ty=cy-(cy-ty)*nk/k;k=nk;view()}
@@ -788,47 +822,43 @@ function up(e){pts.delete(e.pointerId);if(drag)drag.fixed=false;
 svg.addEventListener("pointerup",up);svg.addEventListener("pointercancel",up);
 svg.addEventListener("wheel",e=>{e.preventDefault();zoom(e.deltaY<0?1.12:.89,e.clientX,e.clientY)},{passive:false});
 function closeTree(i){open.delete(i);kids[i].forEach(closeTree)}
-function tap(n){
- if(n.k==="dir"){
-  if(n.id===0){open=new Set([0])}
-  else if(kids[n.id].length){if(open.has(n.id))closeTree(n.id);else open.add(n.id)}
-  relayout()}
- pick(n)}
+function toggle(n){if(n.id===0)open=new Set([0]);else if(kids[n.id].length){if(open.has(n.id))closeTree(n.id);else open.add(n.id)}relayout()}
+function tap(n){if(n.k==="dir")toggle(n);pick(n)}
+function chip(t){return "<span>"+t.replace(/&/g,"&amp;").replace(/</g,"&lt;")+"</span>"}
 function pick(n){
- if(!n){info.style.display="none";return}
- const g=kids[n.id].map(i=>nodes[i]).filter(m=>m.k==="leaf").map(m=>m.g+" "+m.n).join(" · ");
- const sub=kids[n.id].filter(i=>nodes[i].k==="dir").length;
- info.innerHTML=n.k==="leaf"?"<b>"+n.path+"</b><br>"+n.g+": "+n.n+" tệp · loại "+n.xt:
-  "<b>"+n.path+"</b><br>"+n.total+" tệp · "+sub+" thư mục con"+(g?"<br>Tệp trực tiếp: "+g:"");
- info.style.display="block"}
-const bf=document.getElementById("fit"),spw=document.getElementById("spw");
-bf.onclick=()=>{if(mode==="graph")fitView(false);else{open=new Set(nodes.filter(n=>n.k==="dir").map(n=>n.id));relayout();renderTree()}};   // chế độ Cây: "Mở hết"
-document.getElementById("sp").oninput=e=>{sp=e.target.value/100;alpha=1;clearTimeout(fitT);fitT=setTimeout(()=>fitView(true),900)};
-document.getElementById("re").onclick=()=>{open=new Set([0]);nodes.forEach(n=>{n.x=n.y=0});tx=W/2;ty=H/2;k=Math.min(1,W/520);view();relayout();pick(null);if(mode==="tree"){renderTree();treeEl.scrollTop=0}};
-addEventListener("resize",()=>{W=innerWidth;H=innerHeight});
-const treeEl=document.getElementById("tree"),bg=document.getElementById("tg"),bt=document.getElementById("tt"),hint=document.getElementById("hint");
+ if(!n){info.style.display="none";hint.style.visibility="visible";return}
+ let h;
+ if(n.k==="leaf")h='<div class="p">'+n.path+'</div><div class="m">Nhóm '+n.g+' · '+n.n+' tệp</div><div class="c">'+n.xt.split(" ").filter(Boolean).map(chip).join("")+'</div>';
+ else h='<div class="p">'+n.path+'</div><div class="m">'+n.total+' tệp trong nhánh · '+n.nd+' thư mục con · '+n.nf+' tệp trực tiếp</div>'+(n.ex&&n.ex.length?'<div class="c">'+n.ex.map(e=>chip(e[0]+" "+e[1])).join("")+'</div>':"");
+ ib.innerHTML=h;info.style.display="block";hint.style.visibility="hidden"}
+document.getElementById("ix").onclick=()=>pick(null);
+const treeEl=document.getElementById("tree"),bg=document.getElementById("tg"),bt=document.getElementById("tt"),bf=document.getElementById("fit"),spw=document.getElementById("spw");
 function renderTree(){
  const st=treeEl.scrollTop;treeEl.textContent="";
- function row(text,id,cls){const d=document.createElement("div");d.className="r"+(cls?" "+cls:"");if(id!==null)d.dataset.i=id;d.textContent=text;treeEl.appendChild(d)}
+ function row(pf,nm,stt,id,cls){const d=document.createElement("div");d.className="r"+(cls?" "+cls:"");if(id!==null)d.dataset.i=id;
+  const a=document.createElement("span");a.className="pf";a.textContent=pf;const b=document.createElement("span");b.className="nm";b.textContent=nm;d.append(a,b);
+  if(stt){const c=document.createElement("span");c.className="st";c.textContent=stt;d.appendChild(c)}treeEl.appendChild(d)}
  function walk(n,prefix){
   const ds=kids[n.id].map(i=>nodes[i]).filter(m=>m.k==="dir"),items=ds.map(d=>({d})).concat((n.fl||[]).map(f=>({f})));
   items.forEach((it,i)=>{const last=i===items.length-1,conn=last?"└── ":"├── ",np=prefix+(last?"    ":"│   ");
    if(it.d){const d=it.d,isOpen=open.has(d.id),can=d.nd>0||(d.fl&&d.fl.length);
-    row(prefix+conn+(can&&isOpen?"📂 ":"📁 ")+d.name+"/"+(d.fs?"  · "+d.fs:"")+(can&&!isOpen&&d.nd?"  ["+d.nd+" thư mục]":""),d.id,"d");
+    row(prefix+conn,(can&&isOpen?"📂 ":"📁 ")+d.name+"/",(d.ft||"")+(can&&!isOpen&&d.nd?"  ▸"+d.nd:""),d.id,"d");
     if(isOpen)walk(d,np)}
-   else row(prefix+conn+"🍃 "+it.f,null,"f")})}
- row("🌲 Root/"+(nodes[0].fs?"  · "+nodes[0].fs:""),0,"d");walk(nodes[0],"");treeEl.scrollTop=st}
-treeEl.addEventListener("click",e=>{const r=e.target.closest("[data-i]");if(!r)return;const n=nodes[+r.dataset.i];
- if(n.id===0)open=new Set([0]);else if(open.has(n.id))closeTree(n.id);else open.add(n.id);
- relayout();renderTree()});
+   else row(prefix+conn,"🍃 "+it.f,"",null,"f")})}
+ row("","🌲 Root/",nodes[0].ft||"",0,"d");walk(nodes[0],"");treeEl.scrollTop=st}
+treeEl.addEventListener("click",e=>{const r=e.target.closest("[data-i]");if(!r)return;const n=nodes[+r.dataset.i];toggle(n);renderTree();pick(n)});
+bf.onclick=()=>{if(mode==="graph")fitView(false);else{open=new Set(nodes.filter(n=>n.k==="dir").map(n=>n.id));relayout();renderTree()}};
+document.getElementById("sp").oninput=e=>{sp=e.target.value/100;alpha=1;clearTimeout(fitT);fitT=setTimeout(()=>fitView(true),900)};
+document.getElementById("re").onclick=()=>{open=new Set([0]);nodes.forEach(n=>{n.x=n.y=0});relayout();pick(null);
+ if(mode==="tree"){renderTree();treeEl.scrollTop=0}else{tx=W/2;ty=H/2+50;k=Math.min(1,W/520);view()}};
 function setMode(m){mode=m;svg.style.display=m==="graph"?"block":"none";treeEl.style.display=m==="tree"?"block":"none";
- bg.classList.toggle("on",m==="graph");bt.classList.toggle("on",m==="tree");info.style.display="none";
- bf.textContent=m==="graph"?"Vừa khung":"Mở hết";spw.style.display=m==="graph"?"":"none";
- hint.textContent=m==="graph"?"Chạm thư mục để mở/đóng · chạm Root để thu gọn":"Chạm thư mục để mở/đóng nhánh · mỗi thư mục ghi số lượng + loại tệp";
+ bg.classList.toggle("on",m==="graph");bt.classList.toggle("on",m==="tree");pick(null);
+ bf.textContent=m==="graph"?"Vừa khung":"Mở hết";spw.style.display=m==="graph"?"":"none";setHH();
+ hint.style.display=m==="graph"?"":"none";
  if(m==="tree")renderTree()}
 bg.onclick=()=>setMode("graph");bt.onclick=()=>setMode("tree");
-let mode="graph";
-relayout();view();tick();
+addEventListener("resize",()=>{W=innerWidth;H=innerHeight;setHH()});
+setHH();relayout();view();tick();
 </script></body></html>
 """
 
@@ -840,6 +870,7 @@ def generate_graph_html():
                      for g, c, _ in GRAPH_GROUPS + [(GRAPH_OTHER[0], GRAPH_OTHER[1], None)])
     html = (GRAPH_HTML.replace("__DATA__", json.dumps(nodes, ensure_ascii=False).replace("</", "<\\/"))
             .replace("__LEGEND__", legend)
+            .replace("__SUB__", "%d thư mục · %d tệp" % _count_tree())
             .replace("__TIME__", now_hanoi().strftime("%d/%m/%Y %H:%M")))
     with open("docs/tree.html", "w", encoding="utf-8") as f:
         f.write(html)
@@ -877,18 +908,31 @@ def graph_page_url():
     return f"{base}/docs/tree.html"
 
 
+def _count_tree():
+    """(tổng số thư mục, tổng số tệp) — bỏ EXCLUDE_DIRS."""
+    nd = nf = 0
+    for _r, ds, fs in os.walk("."):
+        ds[:] = [d for d in ds if d not in EXCLUDE_DIRS]
+        nd += len(ds)
+        nf += len(fs)
+    return nd, nf
+
+
 def generate_tree(dir_diff):
     tree_content = generate_summary_tree()
+    n_dirs, n_files = _count_tree()
     with open("docs/info.md", "w", encoding="utf-8") as f:
-        time_str = now_hanoi().strftime("%d/%m/%Y %H:%M:%S")
+        time_str = now_hanoi().strftime("%d/%m/%Y %H:%M")
 
-        f.write("# 📂 CẤU TRÚC HỆ THỐNG\n")
-        f.write(f"⏱️ *Cập nhật tự động lúc: {time_str} (Giờ Hà Nội)*\n\n")
-        f.write(f"*{ICON_ROOT} gốc · 📁 thư mục kèm số lượng + loại tệp · [N thư mục] = còn nhánh con, mở từng nhánh trong tree.html*\n\n")
-        f.write(build_recent_dir_changes_note(dir_diff))
-        f.write(f"🕸️ **[Mở đồ thị tương tác]({graph_page_url()})** *(phải mở bằng link GitHub Pages này; mở file trên github.com chỉ thấy mã)*\n\n")
+        f.write("# 📂 Cấu trúc hệ thống\n\n")
+        f.write(f"> ⏱️ Cập nhật **{time_str}** (giờ Hà Nội) · 📁 **{n_dirs}** thư mục · 📄 **{n_files}** tệp\n>\n")
+        f.write(f"> 🕸️ **[Mở đồ thị tương tác]({graph_page_url()})**\n\n")
+        note = build_recent_dir_changes_note(dir_diff)
+        if note.strip():
+            f.write(note.rstrip("\n") + "\n\n")
         f.write(tree_content)
-        f.write("\n")
+        f.write("\n\n<sub>📁 thư mục, mỗi dòng ghi số tệp + loại tệp · ▸N = còn N thư mục con, mở từng nhánh trong đồ thị. ")
+        f.write("Link đồ thị phải mở bằng GitHub Pages (mở file trên github.com chỉ thấy mã).</sub>\n")
 
 
 # ==========================================
