@@ -1,4 +1,4 @@
-# version: 1.8.0 | 2026-12-17 | tree.html có 2 chế độ (Đồ thị + Cây thẳng ├── └── chạm mở/đóng, dùng chung trạng thái mở); tệp chính hiện tên, tệp phụ (thư mục >15 tệp, ảnh/.deb/.ipa/.json) chỉ hiện số lượng, áp dụng cả info.md | trước đó 1.7.1 | 2026-12-17 | info.md: 2 cấp đầu gập/mở, bên trong vẽ lại đường kẻ ├── │ └── nối thư mục với tệp | trước đó 1.7.0 | 2026-12-17 | info.md: cây chữ gập/mở bằng <details> lồng nhau, thư mục >20 tệp chỉ liệt kê 20 tên + số lượng (info.md 10MB → vài trăm KB) | trước đó 1.6.1 | 2026-12-17 | info.md trỏ link GitHub Pages tuyệt đối tới tree.html (link tương đối mở ra mã nguồn trên github.com) | trước đó 1.6.0 | 2026-12-17 | tree.html mở dần: chỉ Root + thư mục chính, chạm thư mục để mở nhánh con (tệp là cuối cùng), chạm Root để thu gọn | trước đó 1.5.1 | 2026-12-17 | nhận LOGS_AUTHOR/LOGS_COMMIT_MSG (cho Logs.yaml) | trước đó 1.5.0 | 2026-12-16 | docs/tree.html: đồ thị tương tác (kéo nút, kéo nền, zoom 2 ngón, chạm nút làm nổi nhánh), bỏ tree.svg tĩnh | trước đó 1.3.0 | icon 🌲/🌿/🍃 | 1.2.0 | bỏ docs/.tree_snapshot.json (mốc so sánh lấy từ git HEAD); GIỮ tổng kết theo năm. Bản dùng chung cho repo build + repo kho
+# version: 1.9.0 | 2026-12-17 | đồ thị: thanh Giãn cách + tự co dãn theo số nút + chống chồng nút + nút Vừa khung + nhãn số lượng/loại tệp; info.md & tab Cây: chỉ thư mục kèm số lượng + loại tệp (SHOW_FILE_NAMES=False), gọn hơn | trước đó 1.8.0 | 2026-12-17 | tree.html có 2 chế độ (Đồ thị + Cây thẳng ├── └── chạm mở/đóng, dùng chung trạng thái mở); tệp chính hiện tên, tệp phụ (thư mục >15 tệp, ảnh/.deb/.ipa/.json) chỉ hiện số lượng, áp dụng cả info.md | trước đó 1.7.1 | 2026-12-17 | info.md: 2 cấp đầu gập/mở, bên trong vẽ lại đường kẻ ├── │ └── nối thư mục với tệp | trước đó 1.7.0 | 2026-12-17 | info.md: cây chữ gập/mở bằng <details> lồng nhau, thư mục >20 tệp chỉ liệt kê 20 tên + số lượng (info.md 10MB → vài trăm KB) | trước đó 1.6.1 | 2026-12-17 | info.md trỏ link GitHub Pages tuyệt đối tới tree.html (link tương đối mở ra mã nguồn trên github.com) | trước đó 1.6.0 | 2026-12-17 | tree.html mở dần: chỉ Root + thư mục chính, chạm thư mục để mở nhánh con (tệp là cuối cùng), chạm Root để thu gọn | trước đó 1.5.1 | 2026-12-17 | nhận LOGS_AUTHOR/LOGS_COMMIT_MSG (cho Logs.yaml) | trước đó 1.5.0 | 2026-12-16 | docs/tree.html: đồ thị tương tác (kéo nút, kéo nền, zoom 2 ngón, chạm nút làm nổi nhánh), bỏ tree.svg tĩnh | trước đó 1.3.0 | icon 🌲/🌿/🍃 | 1.2.0 | bỏ docs/.tree_snapshot.json (mốc so sánh lấy từ git HEAD); GIỮ tổng kết theo năm. Bản dùng chung cho repo build + repo kho
 # .github/scripts/logs.py
 import os
 import re
@@ -540,64 +540,72 @@ SUMMARY_EXTENSIONS = {
 ICON_ROOT, ICON_DIR, ICON_FILE = "🌲", "🌿", "🍃"
 
 
-MAX_FILES_SHOWN = 15     # thư mục có nhiều hơn chừng này tệp (vd headers/*.h hàng nghìn file): KHÔNG liệt kê tên, chỉ hiện số lượng
-COLLAPSE_DEPTH = 2       # 2 cấp thư mục đầu gập/mở được (<details>); sâu hơn vẽ thẳng bằng đường kẻ ├── └──
+MAX_FILES_SHOWN = 15     # chỉ dùng khi SHOW_FILE_NAMES=True: thư mục nhiều hơn chừng này tệp thì không liệt kê tên
+SHOW_FILE_NAMES = False  # False = chỉ hiện SỐ LƯỢNG + LOẠI tệp của mỗi thư mục (gọn); True = liệt kê thêm tên tệp ở thư mục ít tệp
+COLLAPSE_DEPTH = 1       # chỉ thư mục cấp 1 gập/mở được (<details>); bên trong vẽ cây có đường kẻ ├── └──
+INFO_MAX_DEPTH = 6       # cây trong info.md sâu tối đa chừng này cấp, sâu hơn gộp "… N thư mục con"
 
 
 def _scan_entries(dir_path):
-    """(thư mục con, tệp thường, đếm tệp thuộc SUMMARY_EXTENSIONS) — đã bỏ EXCLUDE_DIRS, sắp A-Z."""
+    """(thư mục con, tên tệp, {đuôi: số lượng}) — đã bỏ EXCLUDE_DIRS, sắp A-Z."""
     try:
         entries = sorted(os.listdir(dir_path), key=str.lower)
     except OSError:
         return [], [], {}
-    dirs, files, summary = [], [], {}
+    dirs, files, exts = [], [], {}
     for e in entries:
         if e in EXCLUDE_DIRS:
             continue
         if os.path.isdir(os.path.join(dir_path, e)):
             dirs.append(e)
             continue
-        ext = os.path.splitext(e.lower())[1]
-        if ext in SUMMARY_EXTENSIONS:
-            summary[ext] = summary.get(ext, 0) + 1
-        else:
-            files.append(e)
-    return dirs, files, summary
+        files.append(e)
+        ext = os.path.splitext(e.lower())[1] or "(không đuôi)"
+        exts[ext] = exts.get(ext, 0) + 1
+    return dirs, files, exts
 
 
-def _split_files(files, summary):
-    """Tệp CHÍNH: hiện tên (thư mục ≤ MAX_FILES_SHOWN tệp). Tệp PHỤ: chỉ hiện số lượng (thư mục nhiều tệp,
-    hoặc loại trong SUMMARY_EXTENSIONS như ảnh/.deb/.ipa/.json). Trả về (danh sách tên, chuỗi số lượng)."""
-    names = list(files) if len(files) <= MAX_FILES_SHOWN else []
-    parts = []
-    if len(files) > MAX_FILES_SHOWN:
-        by_ext = {}
-        for f in files:
-            ext = os.path.splitext(f.lower())[1] or "(không đuôi)"
-            by_ext[ext] = by_ext.get(ext, 0) + 1
-        top = ", ".join(f"{e} {n}" for e, n in sorted(by_ext.items(), key=lambda kv: -kv[1])[:4])
-        parts.append(f"{len(files)} tệp ({top})")
-    if summary:
-        parts.append(", ".join(f"{SUMMARY_EXTENSIONS[e]}: {n}" for e, n in sorted(summary.items())))
-    return names, " · ".join(parts)
+def _ext_text(exts, top=4):
+    """'18 tệp (.py 12, .yaml 6)' — số lượng + loại tệp, loại nhiều nhất trước."""
+    total = sum(exts.values())
+    if not total:
+        return ""
+    items = sorted(exts.items(), key=lambda kv: (-kv[1], kv[0]))
+    txt = ", ".join(f"{e} {n}" for e, n in items[:top]) + (", …" if len(items) > top else "")
+    return f"{total} tệp ({txt})"
 
 
-def _file_lines(files, summary):
-    """Dòng chữ cho tệp trong info.md: tên tệp chính + một dòng số lượng tệp phụ."""
-    names, text = _split_files(files, summary)
-    return [f"{ICON_FILE} {n}" for n in names] + ([f"[ 📊 {text} ]"] if text else [])
+def _split_files(files, exts):
+    """(tên tệp được liệt kê, chuỗi số lượng+loại). Mặc định không liệt kê tên (SHOW_FILE_NAMES=False)."""
+    names = list(files) if SHOW_FILE_NAMES and len(files) <= MAX_FILES_SHOWN else []
+    return names, _ext_text(exts)
 
 
-def _tree_lines(dir_path, prefix=""):
-    """Cây có đường kẻ ├── │ └── (thư mục trước, tệp sau) cho toàn bộ nhánh dir_path."""
-    dirs, files, summary = _scan_entries(dir_path)
-    items = [(d, True) for d in dirs] + [(t, False) for t in _file_lines(files, summary)]
+def _dir_label(name, exts):
+    text = _ext_text(exts)
+    return f"{ICON_DIR} {name}/" + (f"  · {text}" if text else "")
+
+
+def _tree_lines(dir_path, prefix="", depth=1):
+    """Cây có đường kẻ ├── │ └── cho nhánh dir_path: mỗi thư mục kèm số lượng + loại tệp của chính nó."""
+    dirs, files, exts = _scan_entries(dir_path)
+    names, _ = _split_files(files, exts)
+    items = [(d, True) for d in dirs] + [(n, False) for n in names]
     out = []
     for i, (name, is_dir) in enumerate(items):
         last = i == len(items) - 1
-        out.append(f"{prefix}{'└── ' if last else '├── '}{ICON_DIR + ' ' + name + '/' if is_dir else name}")
-        if is_dir:
-            out += _tree_lines(os.path.join(dir_path, name), prefix + ("    " if last else "│   "))
+        conn, cont = ("└── ", "    ") if last else ("├── ", "│   ")
+        if not is_dir:
+            out.append(f"{prefix}{conn}{ICON_FILE} {name}")
+            continue
+        sub = os.path.join(dir_path, name)
+        sd, _sf, sx = _scan_entries(sub)
+        out.append(f"{prefix}{conn}{_dir_label(name, sx)}")
+        if depth >= INFO_MAX_DEPTH:
+            if sd:
+                out.append(f"{prefix}{cont}└── … {len(sd)} thư mục con")
+        else:
+            out += _tree_lines(sub, prefix + cont, depth + 1)
     return out
 
 
@@ -607,23 +615,22 @@ def _code(lines):
 
 def generate_details_tree(dir_path, name="Root", depth=0):
     """
-    Cây thư mục: 2 cấp đầu gập/mở (<details>, chạm để mở nhánh con), bên trong vẽ đường kẻ ├── │ └── nối thư mục với tệp.
-    Thư mục nhiều tệp chỉ liệt kê MAX_FILES_SHOWN tên đầu + số lượng phần còn lại.
+    Cây thư mục cho info.md: thư mục cấp 1 gập/mở (<details>), bên trong là cây có đường kẻ ├── └──,
+    mỗi thư mục ghi rõ SỐ LƯỢNG + LOẠI tệp (không liệt kê tên tệp, trừ khi bật SHOW_FILE_NAMES).
     """
-    dirs, files, summary = _scan_entries(dir_path)
+    dirs, files, exts = _scan_entries(dir_path)
     if depth >= COLLAPSE_DEPTH:
-        return _code([f"{ICON_DIR} {name}/"] + _tree_lines(dir_path))
+        return _code([_dir_label(name, exts)] + _tree_lines(dir_path))
     parts = []
+    root_text = _ext_text(exts)
+    if depth == 0 and root_text:
+        parts.append(_code([f"{ICON_ROOT} Root/  · {root_text}"]))
     for d in dirs:
         sub = os.path.join(dir_path, d)
-        sd, sf, ss = _scan_entries(sub)
-        n_items = len(sd) + len(sf) + sum(ss.values())
+        sd, _sf, sx = _scan_entries(sub)
+        bits = ([f"{len(sd)} thư mục"] if sd else []) + ([_ext_text(sx)] if sx else [])
         inner = generate_details_tree(sub, d, depth + 1)
-        parts.append(f"<details><summary>{ICON_DIR} <b>{d.replace('<', '&lt;')}/</b> <sub>{n_items} mục</sub></summary>\n\n{inner}\n\n</details>")
-    lines = _file_lines(files, summary)
-    if lines:
-        parts.append(_code([f"{ICON_ROOT if depth == 0 else ICON_DIR} {name}/"] +
-                           [f"{'└── ' if i == len(lines) - 1 else '├── '}{l}" for i, l in enumerate(lines)]))
+        parts.append(f"<details><summary>{ICON_DIR} <b>{d.replace('<', '&lt;')}/</b> <sub>{' · '.join(bits) or 'trống'}</sub></summary>\n\n{inner}\n\n</details>")
     return "\n\n".join(parts)
 
 
@@ -653,7 +660,7 @@ def _graph_group(name):
 def _graph_scan(path, depth):
     """Trả về nút {name, dirs, groups{g:[color,count]}}; quá cấp thì gộp tệp của cả nhánh vào nút cuối."""
     node = {"name": os.path.basename(os.path.abspath(path)) if depth else "Root",
-            "dirs": [], "groups": {}, "files": [], "summary": {}}
+            "dirs": [], "groups": {}, "gext": {}, "exts": {}, "files": []}
     try:
         entries = sorted(os.listdir(path))
     except OSError:
@@ -671,10 +678,10 @@ def _graph_scan(path, depth):
         else:
             g, color = _graph_group(e)
             node["groups"].setdefault(g, [color, 0])[1] += 1
-            ext = os.path.splitext(e.lower())[1]
-            if ext in SUMMARY_EXTENSIONS:
-                node["summary"][ext] = node["summary"].get(ext, 0) + 1
-            else:
+            ext = os.path.splitext(e.lower())[1] or "(không đuôi)"
+            node["exts"][ext] = node["exts"].get(ext, 0) + 1
+            node["gext"].setdefault(g, {})[ext] = node["gext"].setdefault(g, {}).get(ext, 0) + 1
+            if SHOW_FILE_NAMES:
                 node["files"].append(e)
     return node
 
@@ -682,6 +689,11 @@ def _graph_scan(path, depth):
 def _graph_merge(node, sub):
     for g, (color, n) in sub["groups"].items():
         node["groups"].setdefault(g, [color, 0])[1] += n
+    for g, ex in sub["gext"].items():
+        for e, n in ex.items():
+            node["gext"].setdefault(g, {})[e] = node["gext"].setdefault(g, {}).get(e, 0) + n
+    for e, n in sub["exts"].items():
+        node["exts"][e] = node["exts"].get(e, 0) + n
     for d in sub["dirs"]:
         _graph_merge(node, d)
 
@@ -690,13 +702,15 @@ def _graph_flatten(node, parent, path, depth, nodes):
     """Làm phẳng cây thành danh sách nút (thư mục + chấm tệp) cho trang HTML."""
     i = len(nodes)
     full = (path + "/" + node["name"]) if depth else "Root"
-    names, text = _split_files(sorted(node["files"], key=str.lower), node["summary"])
+    names, text = _split_files(sorted(node["files"], key=str.lower), node["exts"])
     nodes.append({"id": i, "p": parent, "k": "dir", "name": node["name"], "path": full, "d": depth,
-                  "nd": len(node["dirs"]), "nf": len(node["files"]) + sum(node["summary"].values()),
+                  "nd": len(node["dirs"]), "nf": sum(node["exts"].values()),
                   "fl": names, "fs": text})
     total = sum(n for _, n in node["groups"].values())
     for g, (color, n) in sorted(node["groups"].items(), key=lambda kv: -kv[1][1])[:6]:
-        nodes.append({"id": len(nodes), "p": i, "k": "leaf", "name": str(n), "g": g, "c": color, "n": n, "path": full})
+        gx = sorted(node["gext"].get(g, {}).items(), key=lambda kv: (-kv[1], kv[0]))
+        nodes.append({"id": len(nodes), "p": i, "k": "leaf", "name": str(n), "g": g, "c": color, "n": n, "path": full,
+                      "xt": " ".join(e for e, _ in gx[:3]) + (" …" if len(gx) > 3 else "")})
     for d in node["dirs"]:
         total += _graph_flatten(d, i, full if depth else "", depth + 1, nodes)
     nodes[i]["total"] = total
@@ -716,26 +730,27 @@ svg{width:100%;height:100%;touch-action:none;display:block;user-select:none;-web
 button{pointer-events:auto;background:#2c2c2e;color:#5ea0ff;border:1px solid #3b82f6;border-radius:8px;padding:6px 10px;font-size:12px}
 #info{position:fixed;left:12px;right:12px;bottom:14px;background:#2c2c2e;border-radius:12px;padding:10px 12px;display:none;line-height:1.5}
 text{pointer-events:none}
+#sp{pointer-events:auto;width:110px;vertical-align:middle;accent-color:#3b82f6}#spl{font-size:12px;color:#8e8e93;pointer-events:none}
 #btns{pointer-events:auto;display:flex;gap:6px}
 #btns button.on{background:#3b82f6;color:#fff}
 #tree{position:fixed;inset:0;z-index:1;overflow:auto;padding:84px 12px 40px;display:none;font:13px/1.9 ui-monospace,Menlo,Consolas,monospace;-webkit-overflow-scrolling:touch}
 #tree .r{white-space:pre;color:#d0d0d0}#tree .d{color:#5ea0ff;cursor:pointer}#tree .s{color:#8e8e93}
 </style></head><body>
 <svg id="s"><g id="v"><g id="L"></g><g id="N"></g></g></svg>
-<div id="top"><div><div id="hint">Chạm thư mục để mở/đóng · chạm Root để thu gọn</div><div id="leg">__LEGEND__</div></div><div id="btns"><button id="tg" class="on">Đồ thị</button><button id="tt">Cây</button><button id="re">Thu gọn</button></div></div>
+<div id="top"><div><div id="hint">Chạm thư mục để mở/đóng · chạm Root để thu gọn</div><div id="leg">__LEGEND__</div><div id="spw"><span id="spl">Giãn cách</span> <input id="sp" type="range" min="50" max="260" value="100"></div></div><div id="btns"><button id="tg" class="on">Đồ thị</button><button id="tt">Cây</button><button id="fit">Vừa khung</button><button id="re">Thu gọn</button></div></div>
 <div id="info"></div>
 <div id="tree"></div>
 <div style="position:fixed;right:12px;bottom:4px;font-size:10px;color:#777">__TIME__</div>
 <script>
 const D=__DATA__,NS="http://www.w3.org/2000/svg",svg=document.getElementById("s"),V=document.getElementById("v"),
 LG=document.getElementById("L"),NG=document.getElementById("N"),info=document.getElementById("info");
-let W=innerWidth,H=innerHeight,tx=W/2,ty=H/2,k=Math.min(1,W/520),alpha=1,open=new Set([0]),act=[];
-const nodes=D.map(n=>Object.assign(n,{x:0,y:0,vx:0,vy:0,vis:false,r:n.k==="leaf"?8:(n.id===0?30:27)}));
+let W=innerWidth,H=innerHeight,tx=W/2,ty=H/2,k=Math.min(1,W/520),alpha=1,open=new Set([0]),act=[],sp=1,fitT=0;
+const nodes=D.map(n=>Object.assign(n,{x:0,y:0,vx:0,vy:0,vis:false,r:n.k==="leaf"?8:(n.id===0?30:27),cr:n.k==="leaf"?22:(n.id===0?34:31)}));
 const kids=nodes.map(()=>[]);nodes.forEach(n=>{if(n.p!==null&&n.p!==undefined)kids[n.p].push(n.id)});
 function mk(t,a){const e=document.createElementNS(NS,t);for(const q in a)e.setAttribute(q,a[q]);return e}
 nodes.forEach(n=>{if(n.p===null||n.p===undefined)return;n.line=mk("line",{stroke:n.k==="leaf"?n.c:"#3b82f6","stroke-opacity":.5,"stroke-width":1.5});LG.appendChild(n.line)});
 nodes.forEach((n,i)=>{const g=mk("g",{"data-i":i});
- if(n.k==="leaf"){g.appendChild(mk("circle",{r:n.r,fill:n.c}));const t=mk("text",{y:-12,"text-anchor":"middle","font-size":11,fill:"#d0d0d0"});t.textContent=n.name;g.appendChild(t)}
+ if(n.k==="leaf"){g.appendChild(mk("circle",{r:n.r,fill:n.c}));const t=mk("text",{y:-12,"text-anchor":"middle","font-size":10,fill:"#d0d0d0"});t.textContent=n.name+" "+n.xt;g.appendChild(t)}
  else{const root=n.id===0;n.ring=mk("circle",{r:n.r,fill:root?"#3b82f6":"#1c1c1e",stroke:"#3b82f6","stroke-width":2});g.appendChild(n.ring);
   const t=mk("text",{y:4,"text-anchor":"middle","font-size":11,"font-weight":600,fill:root?"#fff":"#5ea0ff"});t.textContent=n.name.length>9?n.name.slice(0,8)+"…":n.name;g.appendChild(t);
   n.badge=mk("text",{y:n.r+13,"text-anchor":"middle","font-size":10,fill:"#8e8e93"});g.appendChild(n.badge)}
@@ -750,13 +765,14 @@ function relayout(){
   if(n.vis)act.push(n);
   if(n.k==="dir"){const kc=kids[n.id].length,closed=kc>0&&!open.has(n.id);
    n.ring.setAttribute("stroke-dasharray",closed?"4 3":"");n.badge.textContent=closed?"+"+kc:""}}
- alpha=1}
+ alpha=1;clearTimeout(fitT);fitT=setTimeout(()=>{if(mode==="graph")fitView(true)},900)}   // mở thêm nhánh mà tràn khung → tự thu nhỏ vừa màn hình
 function tick(){
  if(mode!=="graph"){requestAnimationFrame(tick);return}
- const N=act.length;
+ const N=act.length,F=sp*Math.min(2.2,1+Math.max(0,N-12)*.03),F2=F*F;   // F: càng nhiều nút / kéo thanh Giãn cách càng thưa
  for(let i=0;i<N;i++){const a=act[i];for(let j=i+1;j<N;j++){const b=act[j];let dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy+.01;
-  if(d2>90000)continue;const f=(a.k==="leaf"||b.k==="leaf"?900:3600)/d2,d=Math.sqrt(d2);dx=dx/d*f;dy=dy/d*f;a.vx+=dx;a.vy+=dy;b.vx-=dx;b.vy-=dy}}
- for(const n of act){if(n.p===null||n.p===undefined)continue;const p=nodes[n.p],rest=n.k==="leaf"?42:100;
+  const lim=90000*F2;if(d2>lim)continue;const f=(a.k==="leaf"||b.k==="leaf"?1100:3600)*F2/d2,d=Math.sqrt(d2);dx=dx/d*f;dy=dy/d*f;a.vx+=dx;a.vy+=dy;b.vx-=dx;b.vy-=dy;
+  const md=a.cr+b.cr,dd=Math.sqrt(d2);if(dd<md&&!(a.fixed&&b.fixed)){const push=(md-dd)/2/dd,px=(a.x-b.x)*push,py=(a.y-b.y)*push;if(!a.fixed){a.x+=px;a.y+=py}if(!b.fixed){b.x-=px;b.y-=py}}}}   // chống dính: không cho 2 nút chồng/sát nhau
+ for(const n of act){if(n.p===null||n.p===undefined)continue;const p=nodes[n.p],rest=(n.k==="leaf"?46:105)*F;
   let dx=n.x-p.x,dy=n.y-p.y,d=Math.sqrt(dx*dx+dy*dy)||1,f=(d-rest)*.04;dx=dx/d*f;dy=dy/d*f;n.vx-=dx;n.vy-=dy;p.vx+=dx;p.vy+=dy}
  for(const n of act){n.vx-=n.x*.003;n.vy-=n.y*.003;if(n.fixed){n.vx=n.vy=0;continue}
   n.vx*=.82;n.vy*=.82;n.x+=n.vx*alpha;n.y+=n.vy*alpha}
@@ -764,6 +780,11 @@ function tick(){
  for(const n of act){n.el.setAttribute("transform","translate("+n.x.toFixed(1)+","+n.y.toFixed(1)+")");
   if(n.line){const p=nodes[n.p];n.line.setAttribute("x1",p.x);n.line.setAttribute("y1",p.y);n.line.setAttribute("x2",n.x);n.line.setAttribute("y2",n.y)}}
  alpha=Math.max(.05,alpha*.985);requestAnimationFrame(tick)}
+function fitView(onlyShrink){
+ if(!act.length)return;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+ for(const n of act){x0=Math.min(x0,n.x-n.cr);x1=Math.max(x1,n.x+n.cr);y0=Math.min(y0,n.y-n.cr);y1=Math.max(y1,n.y+n.cr)}
+ const m=24,top=96,bw=x1-x0,bh=y1-y0,nk=Math.min(2,(W-2*m)/bw,(H-top-m)/bh);
+ if(onlyShrink&&nk>=k)return;k=Math.max(.25,nk);tx=W/2-(x0+x1)/2*k;ty=top+(H-top-m)/2-(y0+y1)/2*k;view()}
 function view(){V.setAttribute("transform","translate("+tx+","+ty+") scale("+k+")")}
 function w2(e){const r=svg.getBoundingClientRect();return{x:(e.clientX-r.left-tx)/k,y:(e.clientY-r.top-ty)/k}}
 function zoom(f,cx,cy){const nk=Math.min(4,Math.max(.25,k*f));tx=cx-(cx-tx)*nk/k;ty=cy-(cy-ty)*nk/k;k=nk;view()}
@@ -790,9 +811,11 @@ function pick(n){
  if(!n){info.style.display="none";return}
  const g=kids[n.id].map(i=>nodes[i]).filter(m=>m.k==="leaf").map(m=>m.g+" "+m.n).join(" · ");
  const sub=kids[n.id].filter(i=>nodes[i].k==="dir").length;
- info.innerHTML=n.k==="leaf"?"<b>"+n.path+"</b><br>"+n.g+": "+n.n+" tệp":
+ info.innerHTML=n.k==="leaf"?"<b>"+n.path+"</b><br>"+n.g+": "+n.n+" tệp · loại "+n.xt:
   "<b>"+n.path+"</b><br>"+n.total+" tệp · "+sub+" thư mục con"+(g?"<br>Tệp trực tiếp: "+g:"");
  info.style.display="block"}
+document.getElementById("fit").onclick=()=>fitView(false);
+document.getElementById("sp").oninput=e=>{sp=e.target.value/100;alpha=1;clearTimeout(fitT);fitT=setTimeout(()=>fitView(true),900)};
 document.getElementById("re").onclick=()=>{open=new Set([0]);nodes.forEach(n=>{n.x=n.y=0});tx=W/2;ty=H/2;k=Math.min(1,W/520);view();relayout();pick(null);if(mode==="tree")renderTree()};
 addEventListener("resize",()=>{W=innerWidth;H=innerHeight});
 const treeEl=document.getElementById("tree"),bg=document.getElementById("tg"),bt=document.getElementById("tt"),hint=document.getElementById("hint");
@@ -801,20 +824,18 @@ function renderTree(){
  function row(text,id,cls){const d=document.createElement("div");d.className="r"+(cls?" "+cls:"");if(id!==null)d.dataset.i=id;d.textContent=text;treeEl.appendChild(d)}
  function walk(n,prefix){
   const ds=kids[n.id].map(i=>nodes[i]).filter(m=>m.k==="dir"),items=ds.map(d=>({d})).concat((n.fl||[]).map(f=>({f})));
-  if(n.fs)items.push({s:n.fs});
   items.forEach((it,i)=>{const last=i===items.length-1,conn=last?"└── ":"├── ",np=prefix+(last?"    ":"│   ");
-   if(it.d){const d=it.d,isOpen=open.has(d.id),can=d.nd>0||(d.fl&&d.fl.length)||d.fs;
-    row(prefix+conn+(can&&isOpen?"📂 ":"📁 ")+d.name+"/"+(can&&!isOpen?"   ("+d.nd+" thư mục · "+d.nf+" tệp)":""),d.id,"d");
+   if(it.d){const d=it.d,isOpen=open.has(d.id),can=d.nd>0||(d.fl&&d.fl.length);
+    row(prefix+conn+(can&&isOpen?"📂 ":"📁 ")+d.name+"/"+(d.fs?"  · "+d.fs:"")+(can&&!isOpen&&d.nd?"  ["+d.nd+" thư mục]":""),d.id,"d");
     if(isOpen)walk(d,np)}
-   else if(it.f)row(prefix+conn+"🍃 "+it.f,null,"f");
-   else row(prefix+conn+"📊 "+it.s,null,"s")})}
- row("🌲 Root/",0,"d");walk(nodes[0],"");treeEl.scrollTop=st}
+   else row(prefix+conn+"🍃 "+it.f,null,"f")})}
+ row("🌲 Root/"+(nodes[0].fs?"  · "+nodes[0].fs:""),0,"d");walk(nodes[0],"");treeEl.scrollTop=st}
 treeEl.addEventListener("click",e=>{const r=e.target.closest("[data-i]");if(!r)return;const n=nodes[+r.dataset.i];
  if(n.id===0)open=new Set([0]);else if(open.has(n.id))closeTree(n.id);else open.add(n.id);
  relayout();renderTree()});
 function setMode(m){mode=m;svg.style.display=m==="graph"?"block":"none";treeEl.style.display=m==="tree"?"block":"none";
  bg.classList.toggle("on",m==="graph");bt.classList.toggle("on",m==="tree");info.style.display="none";
- hint.textContent=m==="graph"?"Chạm thư mục để mở/đóng · chạm Root để thu gọn":"Chạm thư mục để mở/đóng nhánh · tệp phụ chỉ hiện số lượng";
+ hint.textContent=m==="graph"?"Chạm thư mục để mở/đóng · chạm Root để thu gọn":"Chạm thư mục để mở/đóng nhánh · mỗi thư mục ghi số lượng + loại tệp";
  if(m==="tree")renderTree()}
 bg.onclick=()=>setMode("graph");bt.onclick=()=>setMode("tree");
 let mode="graph";
