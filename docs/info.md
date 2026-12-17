@@ -1,9 +1,9 @@
 # 📂 CẤU TRÚC HỆ THỐNG
-⏱️ *Cập nhật tự động lúc: 17/12/2026 09:38:08 (Giờ Hà Nội)*
+⏱️ *Cập nhật tự động lúc: 17/12/2026 09:52:15 (Giờ Hà Nội)*
 
 *🌲 gốc · 🌿 thư mục (cành) · 🍃 tệp (lá)*
 
-🕸️ **[Mở đồ thị tương tác](tree.html)** *(mở qua GitHub Pages mới kéo/zoom được)*
+🕸️ **[Mở đồ thị tương tác](https://2kgt.github.io/build/docs/tree.html)** *(phải mở bằng link GitHub Pages này; mở file trên github.com chỉ thấy mã)*
 
 <details><summary>Xem dạng cây chữ</summary>
 
