@@ -1,4 +1,4 @@
-# version: 1.9.0 | 2026-12-17 | đồ thị: thanh Giãn cách + tự co dãn theo số nút + chống chồng nút + nút Vừa khung + nhãn số lượng/loại tệp; info.md & tab Cây: chỉ thư mục kèm số lượng + loại tệp (SHOW_FILE_NAMES=False), gọn hơn | trước đó 1.8.0 | 2026-12-17 | tree.html có 2 chế độ (Đồ thị + Cây thẳng ├── └── chạm mở/đóng, dùng chung trạng thái mở); tệp chính hiện tên, tệp phụ (thư mục >15 tệp, ảnh/.deb/.ipa/.json) chỉ hiện số lượng, áp dụng cả info.md | trước đó 1.7.1 | 2026-12-17 | info.md: 2 cấp đầu gập/mở, bên trong vẽ lại đường kẻ ├── │ └── nối thư mục với tệp | trước đó 1.7.0 | 2026-12-17 | info.md: cây chữ gập/mở bằng <details> lồng nhau, thư mục >20 tệp chỉ liệt kê 20 tên + số lượng (info.md 10MB → vài trăm KB) | trước đó 1.6.1 | 2026-12-17 | info.md trỏ link GitHub Pages tuyệt đối tới tree.html (link tương đối mở ra mã nguồn trên github.com) | trước đó 1.6.0 | 2026-12-17 | tree.html mở dần: chỉ Root + thư mục chính, chạm thư mục để mở nhánh con (tệp là cuối cùng), chạm Root để thu gọn | trước đó 1.5.1 | 2026-12-17 | nhận LOGS_AUTHOR/LOGS_COMMIT_MSG (cho Logs.yaml) | trước đó 1.5.0 | 2026-12-16 | docs/tree.html: đồ thị tương tác (kéo nút, kéo nền, zoom 2 ngón, chạm nút làm nổi nhánh), bỏ tree.svg tĩnh | trước đó 1.3.0 | icon 🌲/🌿/🍃 | 1.2.0 | bỏ docs/.tree_snapshot.json (mốc so sánh lấy từ git HEAD); GIỮ tổng kết theo năm. Bản dùng chung cho repo build + repo kho
+# version: 1.9.1 | 2026-12-17 | thanh Giãn cách xuống dưới hàng nút (ẩn ở tab Cây); tab Cây: Vừa khung → Mở hết; info.md: cây tóm gọn 1 khối (2 cấp) giống tab Cây | trước đó 1.9.0 | 2026-12-17 | đồ thị: thanh Giãn cách + tự co dãn theo số nút + chống chồng nút + nút Vừa khung + nhãn số lượng/loại tệp; info.md & tab Cây: chỉ thư mục kèm số lượng + loại tệp (SHOW_FILE_NAMES=False), gọn hơn | trước đó 1.8.0 | 2026-12-17 | tree.html có 2 chế độ (Đồ thị + Cây thẳng ├── └── chạm mở/đóng, dùng chung trạng thái mở); tệp chính hiện tên, tệp phụ (thư mục >15 tệp, ảnh/.deb/.ipa/.json) chỉ hiện số lượng, áp dụng cả info.md | trước đó 1.7.1 | 2026-12-17 | info.md: 2 cấp đầu gập/mở, bên trong vẽ lại đường kẻ ├── │ └── nối thư mục với tệp | trước đó 1.7.0 | 2026-12-17 | info.md: cây chữ gập/mở bằng <details> lồng nhau, thư mục >20 tệp chỉ liệt kê 20 tên + số lượng (info.md 10MB → vài trăm KB) | trước đó 1.6.1 | 2026-12-17 | info.md trỏ link GitHub Pages tuyệt đối tới tree.html (link tương đối mở ra mã nguồn trên github.com) | trước đó 1.6.0 | 2026-12-17 | tree.html mở dần: chỉ Root + thư mục chính, chạm thư mục để mở nhánh con (tệp là cuối cùng), chạm Root để thu gọn | trước đó 1.5.1 | 2026-12-17 | nhận LOGS_AUTHOR/LOGS_COMMIT_MSG (cho Logs.yaml) | trước đó 1.5.0 | 2026-12-16 | docs/tree.html: đồ thị tương tác (kéo nút, kéo nền, zoom 2 ngón, chạm nút làm nổi nhánh), bỏ tree.svg tĩnh | trước đó 1.3.0 | icon 🌲/🌿/🍃 | 1.2.0 | bỏ docs/.tree_snapshot.json (mốc so sánh lấy từ git HEAD); GIỮ tổng kết theo năm. Bản dùng chung cho repo build + repo kho
 # .github/scripts/logs.py
 import os
 import re
@@ -542,8 +542,7 @@ ICON_ROOT, ICON_DIR, ICON_FILE = "🌲", "🌿", "🍃"
 
 MAX_FILES_SHOWN = 15     # chỉ dùng khi SHOW_FILE_NAMES=True: thư mục nhiều hơn chừng này tệp thì không liệt kê tên
 SHOW_FILE_NAMES = False  # False = chỉ hiện SỐ LƯỢNG + LOẠI tệp của mỗi thư mục (gọn); True = liệt kê thêm tên tệp ở thư mục ít tệp
-COLLAPSE_DEPTH = 1       # chỉ thư mục cấp 1 gập/mở được (<details>); bên trong vẽ cây có đường kẻ ├── └──
-INFO_MAX_DEPTH = 6       # cây trong info.md sâu tối đa chừng này cấp, sâu hơn gộp "… N thư mục con"
+INFO_MAX_DEPTH = 2       # cây tóm gọn trong info.md: chỉ chừng này cấp thư mục, sâu hơn ghi [N thư mục] (mở từng nhánh trong tree.html)
 
 
 def _scan_entries(dir_path):
@@ -583,7 +582,7 @@ def _split_files(files, exts):
 
 def _dir_label(name, exts):
     text = _ext_text(exts)
-    return f"{ICON_DIR} {name}/" + (f"  · {text}" if text else "")
+    return f"📁 {name}/" + (f"  · {text}" if text else "")
 
 
 def _tree_lines(dir_path, prefix="", depth=1):
@@ -600,11 +599,10 @@ def _tree_lines(dir_path, prefix="", depth=1):
             continue
         sub = os.path.join(dir_path, name)
         sd, _sf, sx = _scan_entries(sub)
-        out.append(f"{prefix}{conn}{_dir_label(name, sx)}")
         if depth >= INFO_MAX_DEPTH:
-            if sd:
-                out.append(f"{prefix}{cont}└── … {len(sd)} thư mục con")
+            out.append(f"{prefix}{conn}{_dir_label(name, sx)}" + (f"  [{len(sd)} thư mục]" if sd else ""))
         else:
+            out.append(f"{prefix}{conn}{_dir_label(name, sx)}")
             out += _tree_lines(sub, prefix + cont, depth + 1)
     return out
 
@@ -613,25 +611,11 @@ def _code(lines):
     return "```text\n" + "\n".join(lines) + "\n```"
 
 
-def generate_details_tree(dir_path, name="Root", depth=0):
-    """
-    Cây thư mục cho info.md: thư mục cấp 1 gập/mở (<details>), bên trong là cây có đường kẻ ├── └──,
-    mỗi thư mục ghi rõ SỐ LƯỢNG + LOẠI tệp (không liệt kê tên tệp, trừ khi bật SHOW_FILE_NAMES).
-    """
-    dirs, files, exts = _scan_entries(dir_path)
-    if depth >= COLLAPSE_DEPTH:
-        return _code([_dir_label(name, exts)] + _tree_lines(dir_path))
-    parts = []
-    root_text = _ext_text(exts)
-    if depth == 0 and root_text:
-        parts.append(_code([f"{ICON_ROOT} Root/  · {root_text}"]))
-    for d in dirs:
-        sub = os.path.join(dir_path, d)
-        sd, _sf, sx = _scan_entries(sub)
-        bits = ([f"{len(sd)} thư mục"] if sd else []) + ([_ext_text(sx)] if sx else [])
-        inner = generate_details_tree(sub, d, depth + 1)
-        parts.append(f"<details><summary>{ICON_DIR} <b>{d.replace('<', '&lt;')}/</b> <sub>{' · '.join(bits) or 'trống'}</sub></summary>\n\n{inner}\n\n</details>")
-    return "\n\n".join(parts)
+def generate_summary_tree():
+    """Cây tóm gọn cho info.md (giống tab "Cây" của tree.html lúc mới mở): một khối, chỉ thư mục + số lượng/loại tệp."""
+    _d, _f, exts = _scan_entries(".")
+    text = _ext_text(exts)
+    return _code([f"{ICON_ROOT} Root/" + (f"  · {text}" if text else "")] + _tree_lines("."))
 
 
 # ==========================================
@@ -730,14 +714,17 @@ svg{width:100%;height:100%;touch-action:none;display:block;user-select:none;-web
 button{pointer-events:auto;background:#2c2c2e;color:#5ea0ff;border:1px solid #3b82f6;border-radius:8px;padding:6px 10px;font-size:12px}
 #info{position:fixed;left:12px;right:12px;bottom:14px;background:#2c2c2e;border-radius:12px;padding:10px 12px;display:none;line-height:1.5}
 text{pointer-events:none}
-#sp{pointer-events:auto;width:110px;vertical-align:middle;accent-color:#3b82f6}#spl{font-size:12px;color:#8e8e93;pointer-events:none}
+#rt{display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}#lt{max-width:calc(100% - 200px)}
+#spw{pointer-events:auto;white-space:nowrap}#sp{width:120px;vertical-align:middle;accent-color:#3b82f6}#spl{font-size:12px;color:#8e8e93}
 #btns{pointer-events:auto;display:flex;gap:6px}
 #btns button.on{background:#3b82f6;color:#fff}
-#tree{position:fixed;inset:0;z-index:1;overflow:auto;padding:84px 12px 40px;display:none;font:13px/1.9 ui-monospace,Menlo,Consolas,monospace;-webkit-overflow-scrolling:touch}
+#tree{position:fixed;inset:0;z-index:1;overflow:auto;padding:128px 12px 40px;display:none;font:13px/1.9 ui-monospace,Menlo,Consolas,monospace;-webkit-overflow-scrolling:touch}
 #tree .r{white-space:pre;color:#d0d0d0}#tree .d{color:#5ea0ff;cursor:pointer}#tree .s{color:#8e8e93}
 </style></head><body>
 <svg id="s"><g id="v"><g id="L"></g><g id="N"></g></g></svg>
-<div id="top"><div><div id="hint">Chạm thư mục để mở/đóng · chạm Root để thu gọn</div><div id="leg">__LEGEND__</div><div id="spw"><span id="spl">Giãn cách</span> <input id="sp" type="range" min="50" max="260" value="100"></div></div><div id="btns"><button id="tg" class="on">Đồ thị</button><button id="tt">Cây</button><button id="fit">Vừa khung</button><button id="re">Thu gọn</button></div></div>
+<div id="top"><div id="lt"><div id="hint">Chạm thư mục để mở/đóng · chạm Root để thu gọn</div><div id="leg">__LEGEND__</div></div>
+<div id="rt"><div id="btns"><button id="tg" class="on">Đồ thị</button><button id="tt">Cây</button><button id="fit">Vừa khung</button><button id="re">Thu gọn</button></div>
+<div id="spw"><span id="spl">Giãn cách</span> <input id="sp" type="range" min="50" max="260" value="100"></div></div></div>
 <div id="info"></div>
 <div id="tree"></div>
 <div style="position:fixed;right:12px;bottom:4px;font-size:10px;color:#777">__TIME__</div>
@@ -783,7 +770,7 @@ function tick(){
 function fitView(onlyShrink){
  if(!act.length)return;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
  for(const n of act){x0=Math.min(x0,n.x-n.cr);x1=Math.max(x1,n.x+n.cr);y0=Math.min(y0,n.y-n.cr);y1=Math.max(y1,n.y+n.cr)}
- const m=24,top=96,bw=x1-x0,bh=y1-y0,nk=Math.min(2,(W-2*m)/bw,(H-top-m)/bh);
+ const m=24,top=128,bw=x1-x0,bh=y1-y0,nk=Math.min(2,(W-2*m)/bw,(H-top-m)/bh);
  if(onlyShrink&&nk>=k)return;k=Math.max(.25,nk);tx=W/2-(x0+x1)/2*k;ty=top+(H-top-m)/2-(y0+y1)/2*k;view()}
 function view(){V.setAttribute("transform","translate("+tx+","+ty+") scale("+k+")")}
 function w2(e){const r=svg.getBoundingClientRect();return{x:(e.clientX-r.left-tx)/k,y:(e.clientY-r.top-ty)/k}}
@@ -814,9 +801,10 @@ function pick(n){
  info.innerHTML=n.k==="leaf"?"<b>"+n.path+"</b><br>"+n.g+": "+n.n+" tệp · loại "+n.xt:
   "<b>"+n.path+"</b><br>"+n.total+" tệp · "+sub+" thư mục con"+(g?"<br>Tệp trực tiếp: "+g:"");
  info.style.display="block"}
-document.getElementById("fit").onclick=()=>fitView(false);
+const bf=document.getElementById("fit"),spw=document.getElementById("spw");
+bf.onclick=()=>{if(mode==="graph")fitView(false);else{open=new Set(nodes.filter(n=>n.k==="dir").map(n=>n.id));relayout();renderTree()}};   // chế độ Cây: "Mở hết"
 document.getElementById("sp").oninput=e=>{sp=e.target.value/100;alpha=1;clearTimeout(fitT);fitT=setTimeout(()=>fitView(true),900)};
-document.getElementById("re").onclick=()=>{open=new Set([0]);nodes.forEach(n=>{n.x=n.y=0});tx=W/2;ty=H/2;k=Math.min(1,W/520);view();relayout();pick(null);if(mode==="tree")renderTree()};
+document.getElementById("re").onclick=()=>{open=new Set([0]);nodes.forEach(n=>{n.x=n.y=0});tx=W/2;ty=H/2;k=Math.min(1,W/520);view();relayout();pick(null);if(mode==="tree"){renderTree();treeEl.scrollTop=0}};
 addEventListener("resize",()=>{W=innerWidth;H=innerHeight});
 const treeEl=document.getElementById("tree"),bg=document.getElementById("tg"),bt=document.getElementById("tt"),hint=document.getElementById("hint");
 function renderTree(){
@@ -835,6 +823,7 @@ treeEl.addEventListener("click",e=>{const r=e.target.closest("[data-i]");if(!r)r
  relayout();renderTree()});
 function setMode(m){mode=m;svg.style.display=m==="graph"?"block":"none";treeEl.style.display=m==="tree"?"block":"none";
  bg.classList.toggle("on",m==="graph");bt.classList.toggle("on",m==="tree");info.style.display="none";
+ bf.textContent=m==="graph"?"Vừa khung":"Mở hết";spw.style.display=m==="graph"?"":"none";
  hint.textContent=m==="graph"?"Chạm thư mục để mở/đóng · chạm Root để thu gọn":"Chạm thư mục để mở/đóng nhánh · mỗi thư mục ghi số lượng + loại tệp";
  if(m==="tree")renderTree()}
 bg.onclick=()=>setMode("graph");bt.onclick=()=>setMode("tree");
@@ -889,16 +878,15 @@ def graph_page_url():
 
 
 def generate_tree(dir_diff):
-    tree_content = generate_details_tree(".")
+    tree_content = generate_summary_tree()
     with open("docs/info.md", "w", encoding="utf-8") as f:
         time_str = now_hanoi().strftime("%d/%m/%Y %H:%M:%S")
 
         f.write("# 📂 CẤU TRÚC HỆ THỐNG\n")
         f.write(f"⏱️ *Cập nhật tự động lúc: {time_str} (Giờ Hà Nội)*\n\n")
-        f.write(f"*{ICON_ROOT} gốc · {ICON_DIR} thư mục (cành, chạm để mở/gập) · {ICON_FILE} tệp (lá)*\n\n")
+        f.write(f"*{ICON_ROOT} gốc · 📁 thư mục kèm số lượng + loại tệp · [N thư mục] = còn nhánh con, mở từng nhánh trong tree.html*\n\n")
         f.write(build_recent_dir_changes_note(dir_diff))
         f.write(f"🕸️ **[Mở đồ thị tương tác]({graph_page_url()})** *(phải mở bằng link GitHub Pages này; mở file trên github.com chỉ thấy mã)*\n\n")
-        f.write(f"## {ICON_ROOT} Root\n\n")
         f.write(tree_content)
         f.write("\n")
 
