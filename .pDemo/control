@@ -1,0 +1,11 @@
+Package: com.kyic.yourname
+Name: nametweak
+Version: 2.1.166
+Architecture: iphoneos-arm
+Depends: mobilesubstrate
+Description: name tweak (Mô tả cách hoạt động)
+Maintainer: Kyic
+Author: Kyic
+Section: Tweaks
+Depiction: https://2kgt.github.io/
+SileoDepiction: https://raw.githubusercontent.com/2KGT/2KGT.github.io/main/repo/debs.json

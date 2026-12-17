@@ -1,0 +1,810 @@
+# version: 1.5.0 | 2026-12-16 | docs/tree.html: đồ thị tương tác (kéo nút, kéo nền, zoom 2 ngón, chạm nút làm nổi nhánh), bỏ tree.svg tĩnh | trước đó 1.3.0 | icon 🌲/🌿/🍃 | 1.2.0 | bỏ docs/.tree_snapshot.json (mốc so sánh lấy từ git HEAD); GIỮ tổng kết theo năm. Bản dùng chung cho repo build + repo kho
+# .github/scripts/logs.py
+import os
+import re
+import json
+import subprocess
+import datetime
+
+try:
+    from zoneinfo import ZoneInfo
+    HANOI_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
+except Exception:
+    HANOI_TZ = datetime.timezone(datetime.timedelta(hours=7))  # fallback nếu thiếu tzdata
+
+
+def now_hanoi():
+    return datetime.datetime.now(HANOI_TZ)
+
+
+# ==========================================
+# PHẦN 0: SO SÁNH CÂY THƯ MỤC (dùng chung cho changelog + info.md)
+# ==========================================
+# Mốc so sánh = commit HEAD (trạng thái đã lưu ở lần chạy trước, vì mỗi lần chạy đều commit
+# kết quả). Không cần lưu file snapshot riêng. Thư mục "có thật" = thư mục chứa ít nhất 1 tệp
+# (git không lưu thư mục rỗng nên thư mục rỗng không tính).
+
+EXCLUDE_DIRS = {'.git', 'docs', 'node_modules', '.venv', '__pycache__'}
+LEGACY_SNAPSHOT = "docs/.tree_snapshot.json"      # file cũ — tự xoá nếu còn sót
+
+
+def _build_dir_maps(files):
+    """files: danh sách đường dẫn tệp (dùng '/'). Trả (dirs, dir_children) theo đúng bộ lọc cũ."""
+    dirs = set()
+    dir_children = {}
+    for f in files:
+        parts = f.split("/")
+        if len(parts) < 2:
+            continue
+        folders, name = parts[:-1], parts[-1]
+        if any(d in EXCLUDE_DIRS or d.startswith('.') for d in folders):
+            continue
+        for i in range(1, len(folders) + 1):
+            dirs.add("/".join(folders[:i]))
+        dir_children.setdefault("/".join(folders), []).append(name)
+    return dirs, {k: sorted(v) for k, v in dir_children.items()}
+
+
+def scan_directory_tree(root="."):
+    """Trạng thái HIỆN TẠI trên đĩa: (dirs, dir_children) — chỉ tính thư mục có tệp."""
+    files = []
+    for current_root, subdirs, names in os.walk(root):
+        subdirs[:] = [d for d in subdirs if d not in EXCLUDE_DIRS and not d.startswith('.')]
+        rel_root = os.path.relpath(current_root, root)
+        rel_root = "" if rel_root == "." else rel_root.replace(os.sep, "/")
+        files += [f"{rel_root}/{n}" if rel_root else n for n in names]
+    return _build_dir_maps(files)
+
+
+def load_previous_snapshot():
+    """Trạng thái ở commit HEAD (lần chạy trước). Không có git/HEAD → coi như rỗng."""
+    out = subprocess.run("git ls-tree -r --name-only -z HEAD", shell=True,
+                         capture_output=True, text=True, encoding="utf-8").stdout
+    return _build_dir_maps([p for p in out.split("\0") if p])
+
+
+def diff_directory_changes(old_dirs, old_children, new_dirs, new_children):
+    """
+    So sánh 2 ảnh chụp cây thư mục, trả về dict:
+    {
+      "added": [...],       # thư mục mới hoàn toàn
+      "removed": [...],     # thư mục bị xoá hoàn toàn
+      "renamed": [(old, new)],  # suy luận đổi tên (nội dung file con khớp nhau)
+    }
+    Một thư mục "added" có thể được tái phân loại thành "renamed" nếu một
+    thư mục "removed" có cùng tập file con trực tiếp (basename) — dấu hiệu
+    mạnh cho thấy đây là cùng 1 thư mục bị đổi tên/di chuyển.
+    """
+    added = sorted(new_dirs - old_dirs)
+    removed = sorted(old_dirs - new_dirs)
+
+    renamed = []
+    matched_added = set()
+    matched_removed = set()
+
+    for r in removed:
+        r_children = tuple(old_children.get(r, []))
+        if not r_children:
+            continue
+        for a in added:
+            if a in matched_added:
+                continue
+            if tuple(new_children.get(a, [])) == r_children:
+                renamed.append((r, a))
+                matched_added.add(a)
+                matched_removed.add(r)
+                break
+
+    added = [a for a in added if a not in matched_added]
+    removed = [r for r in removed if r not in matched_removed]
+
+    return {"added": added, "removed": removed, "renamed": renamed}
+
+
+# ==========================================
+# PHẦN 1: SINH CHANGELOG (bảng dọc 2 cột, gọn cho màn hình điện thoại)
+# ==========================================
+
+ACTION_LABELS = {
+    "A": "✨ Thêm",
+    "M": "✏️ Sửa",
+    "D": "🗑️ Xoá",
+    "R": "🔀 Đổi tên",
+    "?": "✨ Thêm",  # untracked file mới = coi như Thêm
+}
+
+ACTION_ORDER = ["A", "M", "D", "R", "?"]
+
+MAX_VISIBLE_ROWS = 12  # số file hiện trực tiếp trước khi gói vào <details> để cuộn
+
+# Suy luận "Nguyên nhân" theo phần mở rộng / thư mục bị động tới
+CAUSE_RULES = [
+    (("repo/apps/",), "Cập nhật danh sách ứng dụng"),
+    (("repo/debs/", ".deb"), "Cập nhật gói .deb"),
+    (("repo/data/icons/", ".png", ".jpg", ".jpeg", ".svg"), "Cập nhật hình ảnh / icon"),
+    (("repo/data/",), "Cập nhật mô tả ứng dụng (depiction)"),
+    ((".py",), "Cập nhật logic script tự động hoá"),
+    ((".html",), "Sinh lại trang web (views)"),
+    ((".json",), "Cập nhật cấu hình"),
+    ((".yml", ".yaml"), "Cập nhật workflow CI/CD"),
+]
+
+
+def run(cmd):
+    return subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout.strip()
+
+
+def run_raw(cmd):
+    """Như run(), nhưng KHÔNG strip() toàn chuỗi — chỉ bỏ newline cuối.
+    Bắt buộc dùng cho `git status --porcelain`, vì status code có thể là
+    khoảng trắng (" D", " M"...) và .strip() sẽ ăn mất nó ở dòng đầu tiên."""
+    out = subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout
+    return out.rstrip("\n")
+
+
+def collect_working_tree_changes():
+    """
+    Lấy toàn bộ thay đổi hiện có ở working tree (staged + unstaged + untracked),
+    bất kể đã commit hay chưa. Đây là trạng thái thật của lần chạy workflow này,
+    vì logs.py chạy trước bước commit.
+    """
+    raw = run_raw("git status --porcelain -- . ':!docs' ':!.github'")
+    if not raw:
+        return {}
+
+    grouped = {}
+    for line in raw.splitlines():
+        if not line:
+            continue
+        status = line[:2]
+        path = line[3:]
+
+        if path.startswith('"') and path.endswith('"'):
+            path = path[1:-1]
+
+        if "D" in status:
+            code = "D"
+        elif "R" in status:
+            code = "R"
+            if " -> " in path:
+                old, new = path.split(" -> ", 1)
+                path = f"{old} → {new}"
+        elif status == "??":
+            code = "?"
+        elif "A" in status:
+            code = "A"
+        else:
+            code = "M"
+
+        grouped.setdefault(code, []).append(path)
+
+    return grouped
+
+
+def guess_cause(all_paths, trigger_event, commit_msg):
+    """
+    Suy luận nguyên nhân thay đổi, kết hợp 3 nguồn:
+    1. Loại sự kiện kích hoạt workflow (push / release / workflow_dispatch)
+    2. Loại file/thư mục bị động tới nhiều nhất
+    3. Nội dung commit message (nếu đủ rõ nghĩa, ưu tiên hiển thị kèm)
+    """
+    trigger_map = {
+        "push": "Hệ thống tự động kích hoạt khi có push lên nhánh main",
+        "release": "Hệ thống tự động kích hoạt khi có release mới (published/created/edited)",
+        "workflow_dispatch": "Được kích hoạt thủ công (workflow_dispatch)",
+        "schedule": "Hệ thống tự động chạy theo lịch định kỳ",
+    }
+    trigger_text = trigger_map.get(trigger_event, "Hệ thống tự động đồng bộ theo workflow CI/CD")
+
+    # Đếm match theo CAUSE_RULES để tìm nguyên nhân kỹ thuật nổi bật nhất
+    rule_hits = {}
+    for path in all_paths:
+        low = path.lower()
+        for keys, label in CAUSE_RULES:
+            if any(k in low for k in keys):
+                rule_hits[label] = rule_hits.get(label, 0) + 1
+                break  # mỗi file chỉ tính 1 lý do nổi bật nhất
+
+    if rule_hits:
+        top_label = max(rule_hits, key=rule_hits.get)
+        technical_text = top_label
+    else:
+        technical_text = "Cập nhật dữ liệu kho lưu trữ"
+
+    parts = [trigger_text, technical_text]
+    if commit_msg and commit_msg != "(không có commit message)":
+        parts.append(f"Commit: {commit_msg}")
+
+    return " · ".join(parts)
+
+
+# --- Cấu hình các step CI cần theo dõi trạng thái ---
+# Mỗi step: (tên hiển thị, tên biến môi trường trạng thái, tên biến môi trường thời gian [tùy chọn])
+CI_STEPS = [
+    ("Core Engine", "MAIN_STATUS", "MAIN_DURATION"),
+    ("Generate Views", "VIEWS_STATUS", "VIEWS_DURATION"),
+    ("Validate Repo", "VALIDATE_STATUS", "VALIDATE_DURATION"),
+    ("Deploy Pages", "DEPLOY_STATUS", "DEPLOY_DURATION"),
+]
+
+
+def build_ci_status_table():
+    """
+    Bảng trạng thái từng step CI, chỉ hiện những step có biến môi trường
+    được workflow YAML truyền vào (step không tồn tại trong lần chạy này
+    thì không hiện dòng, tránh gây hiểu lầm là 'đã chạy nhưng thành công').
+    """
+    rows = []
+    any_failed = False
+
+    for label, status_var, duration_var in CI_STEPS:
+        status_val = os.environ.get(status_var)
+        if status_val is None:
+            continue  # step này không tồn tại / không báo cáo trong lần chạy
+
+        if status_val == "success":
+            icon = "✅"
+        elif status_val in ("skipped", "cancelled"):
+            icon = "⏭️"
+        else:
+            icon = "❌"
+            any_failed = True
+
+        duration_val = os.environ.get(duration_var, "") if duration_var else ""
+        duration_text = f" · {duration_val}" if duration_val else ""
+
+        rows.append(f"{icon} {label}: `{status_val}`{duration_text}")
+
+    return rows, any_failed
+
+
+def build_change_stats(grouped, dir_diff):
+    """
+    Thống kê số liệu thay đổi: số file theo từng loại hành động + số thư
+    mục thêm/xoá/đổi tên phát hiện được bằng cách so cây thư mục với commit HEAD.
+    """
+    stats = []
+    file_total = sum(len(v) for v in grouped.values())
+
+    # Gộp theo label (A và ? đều là "Thêm") để khớp với cách hiển thị ở
+    # change_blocks, tránh thống kê 2 dòng "Thêm" tách rời nhau
+    label_counts = {}
+    for code in ACTION_ORDER:
+        if code in grouped:
+            label = ACTION_LABELS[code]
+            label_counts[label] = label_counts.get(label, 0) + len(grouped[code])
+
+    file_parts = [f"{label} {count}" for label, count in label_counts.items()]
+    if file_parts:
+        stats.append(f"📄 File ({file_total}): " + ", ".join(file_parts))
+
+    dir_added = len(dir_diff["added"])
+    dir_removed = len(dir_diff["removed"])
+    dir_renamed = len(dir_diff["renamed"])
+    dir_total = dir_added + dir_removed + dir_renamed
+
+    if dir_total:
+        dir_parts = []
+        if dir_added:
+            dir_parts.append(f"✨ Thêm {dir_added}")
+        if dir_removed:
+            dir_parts.append(f"🗑️ Xoá {dir_removed}")
+        if dir_renamed:
+            dir_parts.append(f"🔀 Đổi tên {dir_renamed}")
+        stats.append(f"📂 Thư mục ({dir_total}): " + ", ".join(dir_parts))
+
+    return stats
+
+
+def build_result_cell(grouped, dir_diff):
+    """
+    Cột "Kết quả": kết hợp bảng trạng thái từng step CI + thống kê số liệu
+    thay đổi (file/thư mục). Không tự suy đoán tích cực/tiêu cực về mặt nội
+    dung — chỉ phản ánh trạng thái kỹ thuật lấy từ biến môi trường và dữ
+    liệu diff thực tế.
+    """
+    ci_rows, any_failed = build_ci_status_table()
+    stats_rows = build_change_stats(grouped, dir_diff)
+
+    parts = []
+
+    if ci_rows:
+        parts.append("<br>".join(ci_rows))
+    else:
+        # Không có biến môi trường nào được truyền vào -> không rõ trạng thái step
+        parts.append("✅ Hoàn tất" if not any_failed else "⚠️ Có lỗi")
+
+    if stats_rows:
+        parts.append("<br>".join(stats_rows))
+
+    return "<br><br>".join(parts)
+
+
+def build_directory_change_blocks(dir_diff):
+    """
+    Sinh các dòng mô tả thay đổi thư mục (thêm/xoá/đổi tên) để chèn vào
+    cùng ô '🛠️ Các thay đổi' bên cạnh các dòng thay đổi file.
+    """
+    blocks = []
+
+    if dir_diff["added"]:
+        items = "<br>".join(f"`{d}/`" for d in dir_diff["added"])
+        label = f"✨ Thêm thư mục ({len(dir_diff['added'])})"
+        if len(dir_diff["added"]) > MAX_VISIBLE_ROWS:
+            blocks.append(f"<details><summary>{label}</summary><br>{items}</details>")
+        else:
+            blocks.append(f"{label}<br>{items}")
+
+    if dir_diff["removed"]:
+        items = "<br>".join(f"`{d}/`" for d in dir_diff["removed"])
+        label = f"🗑️ Xoá thư mục ({len(dir_diff['removed'])})"
+        if len(dir_diff["removed"]) > MAX_VISIBLE_ROWS:
+            blocks.append(f"<details><summary>{label}</summary><br>{items}</details>")
+        else:
+            blocks.append(f"{label}<br>{items}")
+
+    if dir_diff["renamed"]:
+        items = "<br>".join(f"`{old}/` → `{new}/`" for old, new in dir_diff["renamed"])
+        label = f"🔀 Đổi tên thư mục ({len(dir_diff['renamed'])})"
+        blocks.append(f"{label}<br>{items}")
+
+    return blocks
+
+
+def build_changelog_entry(dir_diff):
+    """Xây 1 block changelog (bảng dọc 2 cột, gọn cho điện thoại) cho lần chạy hiện tại."""
+    grouped = collect_working_tree_changes()
+
+    has_dir_changes = dir_diff["added"] or dir_diff["removed"] or dir_diff["renamed"]
+    if not grouped and not has_dir_changes:
+        return None
+
+    author = run("git log -1 --pretty=format:'%an'") or "GitHub Action"
+    msg = run("git log -1 --pretty=format:'%s'").replace("\n", " ").strip() or "(không có commit message)"
+    if len(msg) > 70:
+        msg = msg[:67] + "..."
+
+    time_str = now_hanoi().strftime("%d/%m/%Y %H:%M")
+
+    file_total = sum(len(v) for v in grouped.values())
+    dir_total = len(dir_diff["added"]) + len(dir_diff["removed"]) + len(dir_diff["renamed"])
+    all_paths = [p for files in grouped.values() for p in files]
+    trigger_event = os.environ.get("GITHUB_EVENT_NAME", "")
+
+    lines = []
+    lines.append("| Tiêu đề | Nội dung |")
+    lines.append("|---|---|")
+    lines.append(f"| ⏱️ Time | {time_str} |")
+    lines.append(f"| 👤 Author | {author} |")
+    lines.append(f"| 💬 Commit | {msg} |")
+    lines.append(f"| 📊 Overview | {file_total} file · {dir_total} thư mục thay đổi |")
+
+    # Các thay đổi: gộp tất cả nhóm hành động (file) + thay đổi thư mục vào 1 ô
+    # ('A' và '?' đều là "Thêm", nên gộp file của 2 mã này lại để không hiện
+    # 2 dòng "✨ Thêm" tách rời nhau)
+    merged_groups = {}
+    for code, files in grouped.items():
+        label = ACTION_LABELS[code]
+        merged_groups.setdefault(label, []).extend(files)
+
+    change_blocks = []
+    for code in ACTION_ORDER:
+        label = ACTION_LABELS[code]
+        if label not in merged_groups:
+            continue
+        files = merged_groups.pop(label)  # pop để không xử lý lại nếu trùng label
+        file_list_html = "<br>".join(f"`{f}`" for f in files)
+
+        if len(files) > MAX_VISIBLE_ROWS:
+            block = (
+                f"<details><summary>{label} ({len(files)})</summary><br>{file_list_html}</details>"
+            )
+        else:
+            block = f"{label} ({len(files)})<br>{file_list_html}"
+        change_blocks.append(block)
+
+    change_blocks.extend(build_directory_change_blocks(dir_diff))
+
+    if change_blocks:
+        lines.append(f"| 🛠️ Các thay đổi | {'<br>'.join(change_blocks)} |")
+    else:
+        lines.append("| 🛠️ Các thay đổi | (không có) |")
+
+    lines.append(f"| ❓ Nguyên nhân | {guess_cause(all_paths, trigger_event, msg)} |")
+    lines.append(f"| 🎯 Kết quả | {build_result_cell(grouped, dir_diff)} |")
+
+    return "\n".join(lines)
+
+
+ENTRIES_MARK = "<!-- CHANGELOG_ENTRIES -->"
+SUMMARY_MARK = "<!-- YEAR_SUMMARIES -->"
+CHANGELOG_HEADER = (
+    "# 🏛 Core System Changelog\n\n"
+    "> *Ghi nhận thay đổi tự động. Mới nhất ở trên cùng. Mỗi sang năm mới, nhật ký được làm mới và "
+    "tóm tắt năm cũ ở mục cuối trang.*\n\n"
+)
+SUMMARY_TITLE = "## 📚 Tổng kết các năm trước"
+SUMMARY_COLS = "| Năm | Số lượt | Tổng thay đổi | File (thêm · sửa · xoá) | Nguyên nhân chính | Từ – đến |\n|---|---|---|---|---|---|"
+_TIME_RE = re.compile(r"⏱️ Time \| (\d{2})/(\d{2})/(\d{4})")
+_OVERVIEW_RE = re.compile(r"Overview \| (\d+) file · (\d+) thư mục")
+_CAUSE_RE = re.compile(r"Nguyên nhân \| ([^|\n]+) \|")
+_ACTION_RE = {
+    "add": re.compile(r"✨ Thêm \((\d+)\)"),
+    "mod": re.compile(r"✏️ Sửa \((\d+)\)"),
+    "del": re.compile(r"🗑️ Xoá \((\d+)\)"),
+}
+
+
+def _split_changelog(content):
+    """Tách file thành (đầu, danh sách block lượt chạy, các dòng tổng kết năm cũ)."""
+    head, _, rest = content.partition(ENTRIES_MARK)
+    entries_part, _, sums_part = rest.partition(SUMMARY_MARK)
+    blocks = [b.strip("\n") for b in entries_part.split("\n---\n") if "| Tiêu đề |" in b]
+    rows = {}
+    for line in sums_part.splitlines():
+        m = re.match(r"^\|\s*(\d{4})\s*\|", line)
+        if m:
+            rows[int(m.group(1))] = line.rstrip()
+    return head, blocks, rows
+
+
+def _block_year(block):
+    m = _TIME_RE.search(block)
+    return int(m.group(3)) if m else None
+
+
+def summarize_year(year, blocks):
+    """1 dòng tổng kết ngắn cho 1 năm từ các block của năm đó."""
+    files = dirs = add = mod = dele = 0
+    causes = {}
+    dates = []
+    for b in blocks:
+        m = _OVERVIEW_RE.search(b)
+        if m:
+            files += int(m.group(1)); dirs += int(m.group(2))
+        add += sum(int(x) for x in _ACTION_RE["add"].findall(b))
+        mod += sum(int(x) for x in _ACTION_RE["mod"].findall(b))
+        dele += sum(int(x) for x in _ACTION_RE["del"].findall(b))
+        c = _CAUSE_RE.search(b)
+        if c:
+            k = c.group(1).strip(); causes[k] = causes.get(k, 0) + 1
+        t = _TIME_RE.search(b)
+        if t:
+            dates.append((t.group(2), t.group(1)))   # (tháng, ngày) để sắp xếp
+    top = ", ".join(f"{k} ({v})" for k, v in sorted(causes.items(), key=lambda x: -x[1])[:3]) or "—"
+    span = f"{min(dates)[1]}/{min(dates)[0]} – {max(dates)[1]}/{max(dates)[0]}" if dates else "—"
+    return (f"| {year} | {len(blocks)} | {files} file · {dirs} thư mục | ✨ {add} · ✏️ {mod} · 🗑️ {dele} | {top} | {span} |")
+
+
+def write_changelog(entry):
+    """
+    docs/CHANGELOG.md: chỉ giữ các lượt của NĂM HIỆN TẠI (mới nhất ở trên). Sang năm mới → tự tóm tắt năm cũ thành 1 dòng
+    ở mục "Tổng kết các năm trước" (cuối trang) rồi bỏ chi tiết năm cũ. Chi tiết cũ vẫn xem được trong lịch sử git.
+    Không phụ thuộc marker năm: năm của từng lượt đọc từ ô "⏱️ Time" nên file cũ/bị sửa tay vẫn xử lý đúng.
+    """
+    path = "docs/CHANGELOG.md"
+    year_now = now_hanoi().year
+    content = ""
+    if os.path.exists(path):
+        with open(path, "r", encoding="utf-8") as f:
+            content = f.read()
+    if ENTRIES_MARK not in content:
+        content = CHANGELOG_HEADER + ENTRIES_MARK + "\n"   # thiếu marker → dựng lại khung chuẩn
+
+    _, blocks, rows = _split_changelog(content)
+    if entry:
+        blocks.insert(0, entry.strip("\n"))
+
+    # Gom theo năm; năm < năm nay → tóm tắt (không ghi đè dòng tổng kết đã có của năm đó)
+    keep, old_by_year = [], {}
+    for b in blocks:
+        y = _block_year(b) or year_now
+        if y < year_now:
+            old_by_year.setdefault(y, []).append(b)
+        else:
+            keep.append(b)
+    for y, bs in old_by_year.items():
+        rows.setdefault(y, summarize_year(y, bs))
+
+    out = CHANGELOG_HEADER + ENTRIES_MARK + "\n\n"
+    out += "".join(b + "\n\n---\n\n" for b in keep)
+    out += SUMMARY_MARK + "\n"
+    if rows:
+        out += f"{SUMMARY_TITLE}\n\n{SUMMARY_COLS}\n" + "\n".join(rows[y] for y in sorted(rows, reverse=True)) + "\n"
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(out)
+
+
+def generate_changelog(dir_diff):
+    entry = build_changelog_entry(dir_diff)
+    write_changelog(entry)
+
+
+# ==========================================
+# PHẦN 2: SINH CÂY THƯ MỤC
+# ==========================================
+
+SUMMARY_EXTENSIONS = {
+    '.png': '🖼️ Ảnh PNG',
+    '.jpg': '📸 Ảnh JPG',
+    '.jpeg': '📸 Ảnh JPEG',
+    '.svg': '🎨 Graphics SVG',
+    '.deb': '📦 Package .deb',
+    '.ipa': '📱 Apps iOS .ipa',
+    '.json': '⚙️ Config .json'
+}
+
+
+# Hình cây: 🌲 gốc → 🌿 cành (thư mục) → 🍃 lá (tệp). Muốn đổi biểu tượng chỉ sửa 3 dòng dưới.
+ICON_ROOT, ICON_DIR, ICON_FILE = "🌲", "🌿", "🍃"
+
+
+def generate_smart_tree(dir_path, prefix=""):
+    try:
+        entries = sorted(os.listdir(dir_path))
+    except PermissionError:
+        return ""
+
+    entries = [e for e in entries if e not in EXCLUDE_DIRS]
+
+    lines = []
+    files_to_summarize = {}
+    items_to_show = []
+
+    for entry in entries:
+        full_path = os.path.join(dir_path, entry)
+        if os.path.isdir(full_path):
+            items_to_show.append((entry, True))
+        else:
+            _, ext = os.path.splitext(entry.lower())
+            if ext in SUMMARY_EXTENSIONS:
+                files_to_summarize[ext] = files_to_summarize.get(ext, 0) + 1
+            else:
+                items_to_show.append((entry, False))
+
+    summary_parts = []
+    for ext, count in sorted(files_to_summarize.items()):
+        summary_parts.append(f"{SUMMARY_EXTENSIONS[ext]}: {count} file")
+
+    count = len(items_to_show)
+    for i, (item, is_dir) in enumerate(items_to_show):
+        is_last_item = (i == count - 1) and (not summary_parts)
+        connector = "└── " if is_last_item else "├── "
+
+        if is_dir:
+            lines.append(f"{prefix}{connector}{ICON_DIR} {item}/")
+            new_prefix = prefix + ("    " if is_last_item else "│   ")
+            subtree = generate_smart_tree(os.path.join(dir_path, item), new_prefix)
+            if subtree:
+                lines.append(subtree)
+        else:
+            lines.append(f"{prefix}{connector}{ICON_FILE} {item}")
+
+    if summary_parts:
+        connector = "└── "
+        summary_str = f"[ 📊 Số lượng: {', '.join(summary_parts)} ]"
+        lines.append(f"{prefix}{connector}{summary_str}")
+
+    return "\n".join([l for l in lines if l.strip()])
+
+
+# ==========================================
+# ĐỒ THỊ TƯƠNG TÁC docs/tree.html (kéo nút, kéo nền, zoom 2 ngón, chạm nút để làm nổi nhánh)
+# ==========================================
+GRAPH_MAX_DEPTH = 3          # số cấp thư mục tối đa được vẽ thành nút
+GRAPH_RADII = [0, 105, 190, 262]
+GRAPH_GROUPS = [             # (nhóm, màu, các đuôi tệp)
+    ("code", "#4f9a3a", {".py", ".yaml", ".yml", ".sh", ".js", ".html", ".css", ".x", ".xm", ".m", ".h"}),
+    ("ipa", "#3b82c4", {".ipa", ".cyan"}),
+    ("deb", "#d99a1f", {".deb", ".dylib", ".zip"}),
+    ("md", "#c4553b", {".md"}),
+    ("data", "#8e8e8e", {".json", ".txt", ".plist", ".csv"}),
+]
+GRAPH_OTHER = ("khác", "#9b6bd1")
+
+
+def _graph_group(name):
+    ext = os.path.splitext(name.lower())[1]
+    for g, color, exts in GRAPH_GROUPS:
+        if ext in exts:
+            return g, color
+    return GRAPH_OTHER
+
+
+def _graph_scan(path, depth):
+    """Trả về nút {name, dirs, groups{g:[color,count]}}; quá cấp thì gộp tệp của cả nhánh vào nút cuối."""
+    node = {"name": os.path.basename(os.path.abspath(path)) if depth else "Root",
+            "dirs": [], "groups": {}}
+    try:
+        entries = sorted(os.listdir(path))
+    except OSError:
+        return node
+    for e in entries:
+        if e in EXCLUDE_DIRS:
+            continue
+        full = os.path.join(path, e)
+        if os.path.isdir(full):
+            if depth < GRAPH_MAX_DEPTH:
+                node["dirs"].append(_graph_scan(full, depth + 1))
+            else:
+                sub = _graph_scan(full, depth + 1)
+                _graph_merge(node, sub)
+        else:
+            g, color = _graph_group(e)
+            node["groups"].setdefault(g, [color, 0])[1] += 1
+    return node
+
+
+def _graph_merge(node, sub):
+    for g, (color, n) in sub["groups"].items():
+        node["groups"].setdefault(g, [color, 0])[1] += n
+    for d in sub["dirs"]:
+        _graph_merge(node, d)
+
+
+def _graph_flatten(node, parent, path, depth, nodes):
+    """Làm phẳng cây thành danh sách nút (thư mục + chấm tệp) cho trang HTML."""
+    i = len(nodes)
+    full = (path + "/" + node["name"]) if depth else "Root"
+    nodes.append({"id": i, "p": parent, "k": "dir", "name": node["name"], "path": full, "d": depth})
+    total = sum(n for _, n in node["groups"].values())
+    for g, (color, n) in sorted(node["groups"].items(), key=lambda kv: -kv[1][1])[:6]:
+        nodes.append({"id": len(nodes), "p": i, "k": "leaf", "name": str(n), "g": g, "c": color, "n": n, "path": full})
+    for d in node["dirs"]:
+        total += _graph_flatten(d, i, full if depth else "", depth + 1, nodes)
+    nodes[i]["total"] = total
+    return total
+
+
+GRAPH_HTML = r"""<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Đồ thị cấu trúc hệ thống</title>
+<style>
+html,body{margin:0;height:100%;background:#1c1c1e;color:#e5e5e7;font:13px -apple-system,system-ui,sans-serif;overflow:hidden}
+svg{width:100%;height:100%;touch-action:none;display:block;user-select:none;-webkit-user-select:none}
+#top{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+#leg span{display:inline-block;margin:0 10px 4px 0}#leg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
+button{pointer-events:auto;background:#2c2c2e;color:#5ea0ff;border:1px solid #3b82f6;border-radius:8px;padding:6px 10px;font-size:12px}
+#info{position:fixed;left:12px;right:12px;bottom:14px;background:#2c2c2e;border-radius:12px;padding:10px 12px;display:none;line-height:1.5}
+.dim{opacity:.12}text{pointer-events:none}
+</style></head><body>
+<svg id="s"><g id="v"><g id="L"></g><g id="N"></g></g></svg>
+<div id="top"><div id="leg">__LEGEND__</div><button id="re">Sắp xếp lại</button></div>
+<div id="info"></div>
+<div style="position:fixed;right:12px;bottom:4px;font-size:10px;color:#777" id="ts">__TIME__</div>
+<script>
+const D=__DATA__,NS="http://www.w3.org/2000/svg",svg=document.getElementById("s"),V=document.getElementById("v"),
+LG=document.getElementById("L"),NG=document.getElementById("N"),info=document.getElementById("info");
+let W=innerWidth,H=innerHeight,tx=W/2,ty=H/2,k=Math.min(1,W/520),alpha=1;
+const nodes=D.map((n,i)=>{const a=Math.random()*6.283,r=60*(n.d||1)+Math.random()*30;
+ return Object.assign(n,{x:r*Math.cos(a),y:r*Math.sin(a),vx:0,vy:0,r:n.k==="leaf"?8:(n.id===0?30:27)})});
+nodes[0].x=nodes[0].y=0;
+const kids=nodes.map(()=>[]);nodes.forEach(n=>{if(n.p!==null&&n.p!==undefined)kids[n.p].push(n.id)});
+function mk(t,a){const e=document.createElementNS(NS,t);for(const q in a)e.setAttribute(q,a[q]);return e}
+nodes.forEach(n=>{if(n.p===null||n.p===undefined)return;n.line=mk("line",{stroke:n.k==="leaf"?n.c:"#3b82f6","stroke-opacity":.5,"stroke-width":1.5});LG.appendChild(n.line)});
+nodes.forEach((n,i)=>{const g=mk("g",{"data-i":i});
+ if(n.k==="leaf"){g.appendChild(mk("circle",{r:n.r,fill:n.c}));const t=mk("text",{y:-12,"text-anchor":"middle","font-size":11,fill:"#d0d0d0"});t.textContent=n.name;g.appendChild(t)}
+ else{const root=n.id===0;g.appendChild(mk("circle",{r:n.r,fill:root?"#3b82f6":"#1c1c1e",stroke:"#3b82f6","stroke-width":2}));
+  const t=mk("text",{y:4,"text-anchor":"middle","font-size":11,"font-weight":600,fill:root?"#fff":"#5ea0ff"});t.textContent=n.name.length>9?n.name.slice(0,8)+"…":n.name;g.appendChild(t)}
+ n.el=g;NG.appendChild(g)});
+function tick(){
+ const N=nodes.length;
+ for(let i=0;i<N;i++){const a=nodes[i];for(let j=i+1;j<N;j++){const b=nodes[j];let dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy+.01;
+  if(d2>90000)continue;const f=(a.k==="leaf"||b.k==="leaf"?900:3200)/d2,d=Math.sqrt(d2);dx=dx/d*f;dy=dy/d*f;a.vx+=dx;a.vy+=dy;b.vx-=dx;b.vy-=dy}}
+ for(const n of nodes){if(n.p===null||n.p===undefined)continue;const p=nodes[n.p],rest=n.k==="leaf"?42:95;
+  let dx=n.x-p.x,dy=n.y-p.y,d=Math.sqrt(dx*dx+dy*dy)||1,f=(d-rest)*.04;dx=dx/d*f;dy=dy/d*f;n.vx-=dx;n.vy-=dy;p.vx+=dx;p.vy+=dy}
+ for(const n of nodes){n.vx-=n.x*.004;n.vy-=n.y*.004;if(n.fixed){n.vx=n.vy=0;continue}
+  n.vx*=.82;n.vy*=.82;n.x+=n.vx*alpha;n.y+=n.vy*alpha}
+ nodes[0].x*=.9;nodes[0].y*=.9;
+ for(const n of nodes){n.el.setAttribute("transform","translate("+n.x.toFixed(1)+","+n.y.toFixed(1)+")");
+  if(n.line){const p=nodes[n.p];n.line.setAttribute("x1",p.x);n.line.setAttribute("y1",p.y);n.line.setAttribute("x2",n.x);n.line.setAttribute("y2",n.y)}}
+ alpha=Math.max(.05,alpha*.985);requestAnimationFrame(tick)}
+function view(){V.setAttribute("transform","translate("+tx+","+ty+") scale("+k+")")}
+function w2(e){const r=svg.getBoundingClientRect();return{x:(e.clientX-r.left-tx)/k,y:(e.clientY-r.top-ty)/k}}
+function zoom(f,cx,cy){const nk=Math.min(4,Math.max(.25,k*f));tx=cx-(cx-tx)*nk/k;ty=cy-(cy-ty)*nk/k;k=nk;view()}
+const pts=new Map();let drag=null,down=null,moved=0,pd=0;
+svg.addEventListener("pointerdown",e=>{svg.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pts.size===1){const t=e.target.closest("[data-i]");down=drag=t?nodes[+t.dataset.i]:null;moved=0;alpha=Math.max(alpha,.4)}
+ else{drag=null;down=null;moved=99;const v=[...pts.values()];pd=Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y)}});
+svg.addEventListener("pointermove",e=>{const o=pts.get(e.pointerId);if(!o)return;const dx=e.clientX-o.x,dy=e.clientY-o.y;o.x=e.clientX;o.y=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);
+ if(pts.size===2){const v=[...pts.values()],d=Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y);if(pd)zoom(d/pd,(v[0].x+v[1].x)/2,(v[0].y+v[1].y)/2);pd=d}
+ else if(drag){const q=w2(e);drag.x=q.x;drag.y=q.y;drag.fixed=true;alpha=.6}
+ else{tx+=dx;ty+=dy;view()}});
+function up(e){pts.delete(e.pointerId);if(drag)drag.fixed=false;
+ if(pts.size===0){if(moved<8){down?pick(down):pick(null)}drag=down=null;pd=0}}
+svg.addEventListener("pointerup",up);svg.addEventListener("pointercancel",up);
+svg.addEventListener("wheel",e=>{e.preventDefault();zoom(e.deltaY<0?1.12:.89,e.clientX,e.clientY)},{passive:false});
+function pick(n){
+ if(!n){nodes.forEach(m=>m.el.classList.remove("dim"));LG.classList.remove("dim");info.style.display="none";return}
+ const on=new Set();let c=n;while(c){on.add(c.id);c=c.p===null||c.p===undefined?null:nodes[c.p]}
+ (function dn(i){on.add(i);kids[i].forEach(dn)})(n.id);
+ nodes.forEach(m=>m.el.classList.toggle("dim",!on.has(m.id)));
+ const g=kids[n.id].map(i=>nodes[i]).filter(m=>m.k==="leaf").map(m=>m.g+" "+m.n).join(" · ");
+ info.innerHTML=n.k==="leaf"?"<b>"+n.path+"</b><br>"+n.g+": "+n.n+" tệp":"<b>"+n.path+"</b><br>"+n.total+" tệp"+(g?" · trực tiếp: "+g:"");
+ info.style.display="block"}
+document.getElementById("re").onclick=()=>{nodes.forEach(n=>{const a=Math.random()*6.283,r=60*(n.d||1)+Math.random()*30;n.x=r*Math.cos(a);n.y=r*Math.sin(a)});tx=W/2;ty=H/2;k=Math.min(1,W/520);view();alpha=1;pick(null)};
+addEventListener("resize",()=>{W=innerWidth;H=innerHeight});
+view();tick();
+</script></body></html>
+"""
+
+
+def generate_graph_html():
+    nodes = []
+    _graph_flatten(_graph_scan(".", 0), None, "", 0, nodes)
+    legend = "".join(f'<span><i style="background:{c}"></i>{g}</span>'
+                     for g, c, _ in GRAPH_GROUPS + [(GRAPH_OTHER[0], GRAPH_OTHER[1], None)])
+    html = (GRAPH_HTML.replace("__DATA__", json.dumps(nodes, ensure_ascii=False).replace("</", "<\\/"))
+            .replace("__LEGEND__", legend)
+            .replace("__TIME__", now_hanoi().strftime("%d/%m/%Y %H:%M")))
+    with open("docs/tree.html", "w", encoding="utf-8") as f:
+        f.write(html)
+
+
+def build_recent_dir_changes_note(dir_diff):
+    """
+    Dòng tóm tắt thay đổi thư mục gần nhất, hiển thị ngay trong info.md để
+    đối chiếu nhanh với CHANGELOG.md mà không cần mở 2 file riêng.
+    """
+    if not (dir_diff["added"] or dir_diff["removed"] or dir_diff["renamed"]):
+        return ""
+
+    parts = []
+    if dir_diff["added"]:
+        parts.append(f"✨ +{len(dir_diff['added'])} thư mục mới")
+    if dir_diff["removed"]:
+        parts.append(f"🗑️ -{len(dir_diff['removed'])} thư mục đã xoá")
+    if dir_diff["renamed"]:
+        parts.append(f"🔀 {len(dir_diff['renamed'])} thư mục đổi tên")
+
+    return "📝 *Thay đổi thư mục so với lần quét trước: " + ", ".join(parts) + "* — xem chi tiết tại `docs/CHANGELOG.md`\n\n"
+
+
+def generate_tree(dir_diff):
+    tree_content = generate_smart_tree(".")
+    with open("docs/info.md", "w", encoding="utf-8") as f:
+        time_str = now_hanoi().strftime("%d/%m/%Y %H:%M:%S")
+
+        f.write("# 📂 CẤU TRÚC HỆ THỐNG\n")
+        f.write(f"⏱️ *Cập nhật tự động lúc: {time_str} (Giờ Hà Nội)*\n\n")
+        f.write(f"*{ICON_ROOT} gốc · {ICON_DIR} thư mục (cành) · {ICON_FILE} tệp (lá)*\n\n")
+        f.write(build_recent_dir_changes_note(dir_diff))
+        f.write("🕸️ **[Mở đồ thị tương tác](tree.html)** *(mở qua GitHub Pages mới kéo/zoom được)*\n\n")
+        f.write("<details><summary>Xem dạng cây chữ</summary>\n\n")
+        f.write(f"```text\n{ICON_ROOT} Root/\n")
+        f.write(tree_content)
+        f.write("\n```\n\n</details>\n")
+
+
+# ==========================================
+# MAIN: chạy đúng thứ tự
+# ==========================================
+
+def main():
+    os.makedirs("docs", exist_ok=True)
+
+    # 0) Lấy cây thư mục hiện tại + so sánh với commit HEAD (lần chạy trước)
+    #    (phải làm trước generate_changelog vì changelog cần dir_diff để
+    #    ghi nhận thư mục thêm/xoá/đổi tên — git không thấy được điều này)
+    old_dirs, old_children = load_previous_snapshot()
+    new_dirs, new_children = scan_directory_tree(".")
+    dir_diff = diff_directory_changes(old_dirs, old_children, new_dirs, new_children)
+
+    # 1) Changelog trước (đọc working tree hiện tại, trước khi commit)
+    generate_changelog(dir_diff)
+
+    # 1b) Đồ thị tương tác docs/tree.html
+    generate_graph_html()
+
+    # 2) Cây thư mục sau (chụp lại trạng thái mới nhất, gồm cả CHANGELOG.md)
+    generate_tree(dir_diff)
+
+    # 3) Dọn file snapshot cũ (không còn dùng — mốc so sánh nay là commit HEAD)
+    for legacy in (LEGACY_SNAPSHOT, "docs/tree.svg"):
+        if os.path.exists(legacy):
+            os.remove(legacy)
+
+
+if __name__ == "__main__":
+    main()
