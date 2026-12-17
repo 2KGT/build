@@ -1,4 +1,4 @@
-# version: 1.5.0 | 2026-12-16 | docs/tree.html: đồ thị tương tác (kéo nút, kéo nền, zoom 2 ngón, chạm nút làm nổi nhánh), bỏ tree.svg tĩnh | trước đó 1.3.0 | icon 🌲/🌿/🍃 | 1.2.0 | bỏ docs/.tree_snapshot.json (mốc so sánh lấy từ git HEAD); GIỮ tổng kết theo năm. Bản dùng chung cho repo build + repo kho
+# version: 1.6.0 | 2026-12-17 | tree.html mở dần: chỉ Root + thư mục chính, chạm thư mục để mở nhánh con (tệp là cuối cùng), chạm Root để thu gọn | trước đó 1.5.1 | 2026-12-17 | nhận LOGS_AUTHOR/LOGS_COMMIT_MSG (cho Logs.yaml) | trước đó 1.5.0 | 2026-12-16 | docs/tree.html: đồ thị tương tác (kéo nút, kéo nền, zoom 2 ngón, chạm nút làm nổi nhánh), bỏ tree.svg tĩnh | trước đó 1.3.0 | icon 🌲/🌿/🍃 | 1.2.0 | bỏ docs/.tree_snapshot.json (mốc so sánh lấy từ git HEAD); GIỮ tổng kết theo năm. Bản dùng chung cho repo build + repo kho
 # .github/scripts/logs.py
 import os
 import re
@@ -359,8 +359,9 @@ def build_changelog_entry(dir_diff):
     if not grouped and not has_dir_changes:
         return None
 
-    author = run("git log -1 --pretty=format:'%an'") or "GitHub Action"
-    msg = run("git log -1 --pretty=format:'%s'").replace("\n", " ").strip() or "(không có commit message)"
+    # LOGS_AUTHOR / LOGS_COMMIT_MSG: Logs.yaml (repo build) lùi HEAD một commit nên truyền sẵn thông tin commit vừa push
+    author = os.environ.get("LOGS_AUTHOR") or run("git log -1 --pretty=format:'%an'") or "GitHub Action"
+    msg = (os.environ.get("LOGS_COMMIT_MSG") or run("git log -1 --pretty=format:'%s'")).replace("\n", " ").strip() or "(không có commit message)"
     if len(msg) > 70:
         msg = msg[:67] + "..."
 
@@ -591,7 +592,7 @@ def generate_smart_tree(dir_path, prefix=""):
 # ==========================================
 # ĐỒ THỊ TƯƠNG TÁC docs/tree.html (kéo nút, kéo nền, zoom 2 ngón, chạm nút để làm nổi nhánh)
 # ==========================================
-GRAPH_MAX_DEPTH = 3          # số cấp thư mục tối đa được vẽ thành nút
+GRAPH_MAX_DEPTH = 8          # số cấp thư mục tối đa thành nút (sâu hơn thì tệp gộp vào nút cuối); đồ thị mở dần theo chạm
 GRAPH_RADII = [0, 105, 190, 262]
 GRAPH_GROUPS = [             # (nhóm, màu, các đuôi tệp)
     ("code", "#4f9a3a", {".py", ".yaml", ".yml", ".sh", ".js", ".html", ".css", ".x", ".xm", ".m", ".h"}),
@@ -665,39 +666,50 @@ html,body{margin:0;height:100%;background:#1c1c1e;color:#e5e5e7;font:13px -apple
 svg{width:100%;height:100%;touch-action:none;display:block;user-select:none;-webkit-user-select:none}
 #top{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
 #leg span{display:inline-block;margin:0 10px 4px 0}#leg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
+#hint{color:#8e8e93;font-size:12px;margin-bottom:4px}
 button{pointer-events:auto;background:#2c2c2e;color:#5ea0ff;border:1px solid #3b82f6;border-radius:8px;padding:6px 10px;font-size:12px}
 #info{position:fixed;left:12px;right:12px;bottom:14px;background:#2c2c2e;border-radius:12px;padding:10px 12px;display:none;line-height:1.5}
-.dim{opacity:.12}text{pointer-events:none}
+text{pointer-events:none}
 </style></head><body>
 <svg id="s"><g id="v"><g id="L"></g><g id="N"></g></g></svg>
-<div id="top"><div id="leg">__LEGEND__</div><button id="re">Sắp xếp lại</button></div>
+<div id="top"><div><div id="hint">Chạm thư mục để mở/đóng · chạm Root để thu gọn</div><div id="leg">__LEGEND__</div></div><button id="re">Thu gọn</button></div>
 <div id="info"></div>
-<div style="position:fixed;right:12px;bottom:4px;font-size:10px;color:#777" id="ts">__TIME__</div>
+<div style="position:fixed;right:12px;bottom:4px;font-size:10px;color:#777">__TIME__</div>
 <script>
 const D=__DATA__,NS="http://www.w3.org/2000/svg",svg=document.getElementById("s"),V=document.getElementById("v"),
 LG=document.getElementById("L"),NG=document.getElementById("N"),info=document.getElementById("info");
-let W=innerWidth,H=innerHeight,tx=W/2,ty=H/2,k=Math.min(1,W/520),alpha=1;
-const nodes=D.map((n,i)=>{const a=Math.random()*6.283,r=60*(n.d||1)+Math.random()*30;
- return Object.assign(n,{x:r*Math.cos(a),y:r*Math.sin(a),vx:0,vy:0,r:n.k==="leaf"?8:(n.id===0?30:27)})});
-nodes[0].x=nodes[0].y=0;
+let W=innerWidth,H=innerHeight,tx=W/2,ty=H/2,k=Math.min(1,W/520),alpha=1,open=new Set([0]),act=[];
+const nodes=D.map(n=>Object.assign(n,{x:0,y:0,vx:0,vy:0,vis:false,r:n.k==="leaf"?8:(n.id===0?30:27)}));
 const kids=nodes.map(()=>[]);nodes.forEach(n=>{if(n.p!==null&&n.p!==undefined)kids[n.p].push(n.id)});
 function mk(t,a){const e=document.createElementNS(NS,t);for(const q in a)e.setAttribute(q,a[q]);return e}
 nodes.forEach(n=>{if(n.p===null||n.p===undefined)return;n.line=mk("line",{stroke:n.k==="leaf"?n.c:"#3b82f6","stroke-opacity":.5,"stroke-width":1.5});LG.appendChild(n.line)});
 nodes.forEach((n,i)=>{const g=mk("g",{"data-i":i});
  if(n.k==="leaf"){g.appendChild(mk("circle",{r:n.r,fill:n.c}));const t=mk("text",{y:-12,"text-anchor":"middle","font-size":11,fill:"#d0d0d0"});t.textContent=n.name;g.appendChild(t)}
- else{const root=n.id===0;g.appendChild(mk("circle",{r:n.r,fill:root?"#3b82f6":"#1c1c1e",stroke:"#3b82f6","stroke-width":2}));
-  const t=mk("text",{y:4,"text-anchor":"middle","font-size":11,"font-weight":600,fill:root?"#fff":"#5ea0ff"});t.textContent=n.name.length>9?n.name.slice(0,8)+"…":n.name;g.appendChild(t)}
- n.el=g;NG.appendChild(g)});
+ else{const root=n.id===0;n.ring=mk("circle",{r:n.r,fill:root?"#3b82f6":"#1c1c1e",stroke:"#3b82f6","stroke-width":2});g.appendChild(n.ring);
+  const t=mk("text",{y:4,"text-anchor":"middle","font-size":11,"font-weight":600,fill:root?"#fff":"#5ea0ff"});t.textContent=n.name.length>9?n.name.slice(0,8)+"…":n.name;g.appendChild(t);
+  n.badge=mk("text",{y:n.r+13,"text-anchor":"middle","font-size":10,fill:"#8e8e93"});g.appendChild(n.badge)}
+ g.style.display="none";if(n.line)n.line.style.display="none";n.el=g;NG.appendChild(g)});
+function relayout(){
+ act=[];
+ for(const n of nodes){
+  const was=n.vis,pn=n.p===null||n.p===undefined?null:nodes[n.p];
+  n.vis=n.id===0||(pn&&pn.vis&&pn.k==="dir"&&open.has(pn.id));
+  if(n.vis&&!was){if(pn){const a=Math.random()*6.283;n.x=pn.x+30*Math.cos(a);n.y=pn.y+30*Math.sin(a)}n.vx=n.vy=0}
+  n.el.style.display=n.vis?"":"none";if(n.line)n.line.style.display=n.vis?"":"none";
+  if(n.vis)act.push(n);
+  if(n.k==="dir"){const kc=kids[n.id].length,closed=kc>0&&!open.has(n.id);
+   n.ring.setAttribute("stroke-dasharray",closed?"4 3":"");n.badge.textContent=closed?"+"+kc:""}}
+ alpha=1}
 function tick(){
- const N=nodes.length;
- for(let i=0;i<N;i++){const a=nodes[i];for(let j=i+1;j<N;j++){const b=nodes[j];let dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy+.01;
-  if(d2>90000)continue;const f=(a.k==="leaf"||b.k==="leaf"?900:3200)/d2,d=Math.sqrt(d2);dx=dx/d*f;dy=dy/d*f;a.vx+=dx;a.vy+=dy;b.vx-=dx;b.vy-=dy}}
- for(const n of nodes){if(n.p===null||n.p===undefined)continue;const p=nodes[n.p],rest=n.k==="leaf"?42:95;
+ const N=act.length;
+ for(let i=0;i<N;i++){const a=act[i];for(let j=i+1;j<N;j++){const b=act[j];let dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy+.01;
+  if(d2>90000)continue;const f=(a.k==="leaf"||b.k==="leaf"?900:3600)/d2,d=Math.sqrt(d2);dx=dx/d*f;dy=dy/d*f;a.vx+=dx;a.vy+=dy;b.vx-=dx;b.vy-=dy}}
+ for(const n of act){if(n.p===null||n.p===undefined)continue;const p=nodes[n.p],rest=n.k==="leaf"?42:100;
   let dx=n.x-p.x,dy=n.y-p.y,d=Math.sqrt(dx*dx+dy*dy)||1,f=(d-rest)*.04;dx=dx/d*f;dy=dy/d*f;n.vx-=dx;n.vy-=dy;p.vx+=dx;p.vy+=dy}
- for(const n of nodes){n.vx-=n.x*.004;n.vy-=n.y*.004;if(n.fixed){n.vx=n.vy=0;continue}
+ for(const n of act){n.vx-=n.x*.003;n.vy-=n.y*.003;if(n.fixed){n.vx=n.vy=0;continue}
   n.vx*=.82;n.vy*=.82;n.x+=n.vx*alpha;n.y+=n.vy*alpha}
  nodes[0].x*=.9;nodes[0].y*=.9;
- for(const n of nodes){n.el.setAttribute("transform","translate("+n.x.toFixed(1)+","+n.y.toFixed(1)+")");
+ for(const n of act){n.el.setAttribute("transform","translate("+n.x.toFixed(1)+","+n.y.toFixed(1)+")");
   if(n.line){const p=nodes[n.p];n.line.setAttribute("x1",p.x);n.line.setAttribute("y1",p.y);n.line.setAttribute("x2",n.x);n.line.setAttribute("y2",n.y)}}
  alpha=Math.max(.05,alpha*.985);requestAnimationFrame(tick)}
 function view(){V.setAttribute("transform","translate("+tx+","+ty+") scale("+k+")")}
@@ -712,20 +724,26 @@ svg.addEventListener("pointermove",e=>{const o=pts.get(e.pointerId);if(!o)return
  else if(drag){const q=w2(e);drag.x=q.x;drag.y=q.y;drag.fixed=true;alpha=.6}
  else{tx+=dx;ty+=dy;view()}});
 function up(e){pts.delete(e.pointerId);if(drag)drag.fixed=false;
- if(pts.size===0){if(moved<8){down?pick(down):pick(null)}drag=down=null;pd=0}}
+ if(pts.size===0){if(moved<8){down?tap(down):pick(null)}drag=down=null;pd=0}}
 svg.addEventListener("pointerup",up);svg.addEventListener("pointercancel",up);
 svg.addEventListener("wheel",e=>{e.preventDefault();zoom(e.deltaY<0?1.12:.89,e.clientX,e.clientY)},{passive:false});
+function closeTree(i){open.delete(i);kids[i].forEach(closeTree)}
+function tap(n){
+ if(n.k==="dir"){
+  if(n.id===0){open=new Set([0])}
+  else if(kids[n.id].length){if(open.has(n.id))closeTree(n.id);else open.add(n.id)}
+  relayout()}
+ pick(n)}
 function pick(n){
- if(!n){nodes.forEach(m=>m.el.classList.remove("dim"));LG.classList.remove("dim");info.style.display="none";return}
- const on=new Set();let c=n;while(c){on.add(c.id);c=c.p===null||c.p===undefined?null:nodes[c.p]}
- (function dn(i){on.add(i);kids[i].forEach(dn)})(n.id);
- nodes.forEach(m=>m.el.classList.toggle("dim",!on.has(m.id)));
+ if(!n){info.style.display="none";return}
  const g=kids[n.id].map(i=>nodes[i]).filter(m=>m.k==="leaf").map(m=>m.g+" "+m.n).join(" · ");
- info.innerHTML=n.k==="leaf"?"<b>"+n.path+"</b><br>"+n.g+": "+n.n+" tệp":"<b>"+n.path+"</b><br>"+n.total+" tệp"+(g?" · trực tiếp: "+g:"");
+ const sub=kids[n.id].filter(i=>nodes[i].k==="dir").length;
+ info.innerHTML=n.k==="leaf"?"<b>"+n.path+"</b><br>"+n.g+": "+n.n+" tệp":
+  "<b>"+n.path+"</b><br>"+n.total+" tệp · "+sub+" thư mục con"+(g?"<br>Tệp trực tiếp: "+g:"");
  info.style.display="block"}
-document.getElementById("re").onclick=()=>{nodes.forEach(n=>{const a=Math.random()*6.283,r=60*(n.d||1)+Math.random()*30;n.x=r*Math.cos(a);n.y=r*Math.sin(a)});tx=W/2;ty=H/2;k=Math.min(1,W/520);view();alpha=1;pick(null)};
+document.getElementById("re").onclick=()=>{open=new Set([0]);nodes.forEach(n=>{n.x=n.y=0});tx=W/2;ty=H/2;k=Math.min(1,W/520);view();relayout();pick(null)};
 addEventListener("resize",()=>{W=innerWidth;H=innerHeight});
-view();tick();
+relayout();view();tick();
 </script></body></html>
 """
 
