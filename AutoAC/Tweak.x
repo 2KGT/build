@@ -11252,7 +11252,7 @@ static NSArray<AutoACItem *> *AutoACBuildItems(void) {
     [items addObject:ACSwitch(AutoACT(@"Trình phát"), AutoACT(@"Phụ đề ngôn ngữ"), AutoACT(@"Theo ngôn ngữ thiết bị"), @"captions.bubble.fill",
         UIColor.systemTealColor, kSubsDeviceLangKey,
         AutoACT(@"Khi bật, sau khi video bắt đầu phát sẽ tự chọn phụ đề có sẵn trùng ngôn ngữ thiết bị. Nếu video không có phụ đề đúng ngôn ngữ đó thì không tự động dịch. Áp dụng từ video tiếp theo."), nil)];
-    [items addObject:ACSwitch(AutoACT(@"Trình phát"), AutoACT(@"Tắt short PIP"), AutoACT(@"Không tự PiP khi thoát app"), @"pip.remove",
+    [items addObject:ACSwitch(AutoACT(@"Trình phát"), AutoACT(@"Tắt tự short PIP"), AutoACT(@"Không tự PiP khi thoát app"), @"pip.remove",
         UIColor.systemOrangeColor, kNoShortsPiPKey,
         AutoACT(@"Không tự bật hình trong hình cho Short khi thoát hoặc ẩn app. Cần mở lại app."), restart)];
     [items addObject:ACSwitch(AutoACT(@"Trình phát"), AutoACT(@"Danh sách chờ phát"), AutoACT(@"Phát tiếp theo, phát cuối cùng"), @"text.badge.plus",
@@ -16406,6 +16406,7 @@ static void AutoACEnsurePlayerFloat(UIView *overlay);
 @interface AutoACFloatSync : NSObject
 @property (nonatomic, weak) UIView *overlay;
 @property (nonatomic) NSUInteger n;
+@property (nonatomic) BOOL wasInvisible;
 - (void)tick:(CADisplayLink *)link;
 @end
 static void AutoACEnsureVerticalColumn(UIView *overlay, BOOL rightColumn);
@@ -16425,8 +16426,15 @@ static void AutoACEnsureVerticalColumn(UIView *overlay, BOOL rightColumn);
     AutoACUpdateToolSize(overlay);
     {   // lớp điều khiển đang ẩn hẳn (tự mờ đi khi xem): không có gì để đồng bộ, tiết kiệm CPU suốt lúc xem video
         BOOL invisible = NO;
-        for (UIView *v = overlay; v != nil; v = v.superview) { if (v.hidden || v.alpha < 0.01) { invisible = YES; break; } }
-        if (invisible) return;
+        for (UIView *v = overlay; v != nil; v = v.superview) {   // đọc độ mờ ĐANG HIỂN THỊ (presentation), không phải giá trị đích: YouTube đặt alpha=0 ngay rồi mới chạy hiệu ứng mờ → trước đây nhịp bị bỏ qua và kính gốc ở lại tới cuối hiệu ứng
+            CALayer *pl = v.layer.presentationLayer ?: v.layer;
+            if (v.hidden || pl.opacity < 0.01f) { invisible = YES; break; }
+        }
+        if (invisible) {
+            if (!self.wasInvisible) { self.wasInvisible = YES; AutoACLayoutNativeGlass(overlay); }   // một lần cuối để kính tắt cùng icon
+            return;
+        }
+        self.wasInvisible = NO;
     }
     AutoACApplyNativeTransport(overlay);
     // tự chữa: đổi cỡ trình phát (thu nhỏ ↔ thường) có thể để các icon gốc còn đang trượt lúc bố cục chạy; kiểm tra lại ~2 lần/giây, chỉ bố trí lại khi vị trí thật sự đổi
@@ -16465,6 +16473,7 @@ static void AutoACEnsureVerticalColumn(UIView *overlay, BOOL rightColumn);
         alpha *= l.opacity;
         if ([v.layer animationForKey:@"opacity"]) fading = YES;
     }
+    for (UIView *v = overlay; v && !fading; v = v.superview) if ([v.layer animationForKey:@"opacity"]) fading = YES;   // YouTube mờ cả lớp điều khiển: cũng lấy mẫu 60 fps
     {   // đang mờ dần/hiện lại: lấy mẫu theo nhịp màn hình (60) để kính và nút không trễ nhịp so với YouTube → hết nhấp nháy; xong thì về 10 cho nhẹ
         NSInteger want = (fading || (alpha > 0.01 && alpha < 0.99)) ? 60 : 10;
         if (link.preferredFramesPerSecond != want) link.preferredFramesPerSecond = want;
@@ -16758,7 +16767,14 @@ static void AutoACEnsurePlayerFloat(UIView *overlay) {
         NSUInteger k = total - 1 - index;   // 0 = ngay dưới bánh răng
         // lưới đều theo bước, tựa vào cột bánh răng; chỉ bám đúng icon gốc khi nó nằm gần ô lưới (loại icon lạc / đang trượt)
         CGFloat cx = anchor - (CGFloat)k * step;
-        if (freeCenters) cx = freeCenters[index].doubleValue;   // vị trí tự do do người dùng đặt
+        if (freeCenters) {
+            cx = freeCenters[index].doubleValue;   // vị trí tự do do người dùng đặt
+            if (!merge) {   // dính vào tâm icon gốc gần nhất (≤ 40% bước): hàng Overlay thẳng cột với autoplay/cast/CC/⚙️, không trôi lệch trái dần theo bước làm tròn
+                CGFloat bestD = step * 0.4, snapTo = cx;
+                for (NSNumber *col in columns) { CGFloat d = fabs(col.doubleValue - cx); if (d < bestD) { bestD = d; snapTo = col.doubleValue; } }
+                cx = snapTo;
+            }
+        }
         else if (!merge && k < columns.count && fabs(columns[k].doubleValue - cx) < 3.0) cx = columns[k].doubleValue;   // chỉ bám icon gốc khi nó nằm đúng ô lưới; không bám icon lệch (công tắc tự phát…) kẻo lệch cột với hàng dưới
         CGRect frame = CGRectMake(round(cx - size / 2), round(y), size, size);
         if (!CGRectEqualToRect(b.frame, frame)) b.frame = frame;
@@ -17966,6 +17982,18 @@ static void AutoACInstallPlayerFloatHook(void) {
             AutoACEnsureBottomRow(self_, NO);
         };
     });
+    // Khung giờ chạy độc lập với Kính lỏng và với nhịp bố trí hàng nút dưới: mỗi giây tự cập nhật trên mọi thanh dưới đang hiển thị
+    dispatch_async(dispatch_get_main_queue(), ^{
+        NSTimer *clockTimer = [NSTimer scheduledTimerWithTimeInterval:1.0 repeats:YES block:^(NSTimer *t) {
+            if (![kPrefs boolForKey:kShowClockKey]) {
+                for (UIView *bar in gBottomBars.allObjects) if (bar.window) AutoACUpdateClock(bar);   // vừa tắt: gỡ viên thuốc và trả khung giờ gốc
+                return;
+            }
+            if (UIApplication.sharedApplication.applicationState == UIApplicationStateBackground) return;
+            for (UIView *bar in gBottomBars.allObjects) if (bar.window) AutoACUpdateClock(bar);
+        }];
+        clockTimer.tolerance = 0.2;
+    });
 }
 
 static void AutoACInstallShortsButtonHooks(void) {
@@ -18556,9 +18584,15 @@ static BOOL AutoACReelRootVisible(void) {
     return cached;
 }
 static BOOL AutoACShortsPiPBlockedNow(void) {
-    if (AutoACReelRootVisible()) return YES;
-    if (AutoACWatchPageOnScreen()) return NO;   // video thường đang phủ lên: không chặn theo mốc thời gian cũ của Short (trước đây trễ tới 6 giây làm PiP video thường cũng bị chặn nhầm)
-    return (gShortsOnScreenAt > 0 && CACurrentMediaTime() - gShortsOnScreenAt < 6.0) || gACGShortsTabActive;   // đang ở tab Short cũng tính, phòng nhịp nhận diện Short bị trễ
+    static CFTimeInterval reelSeen = 0;
+    if (AutoACReelRootVisible()) { reelSeen = CACurrentMediaTime(); return YES; }
+    if (AutoACWatchPageOnScreen()) { reelSeen = 0; return NO; }
+    if (reelSeen > 0 && CACurrentMediaTime() - reelSeen < 3.0) return YES;   // video thường đang phủ lên: không chặn theo mốc thời gian cũ của Short (trước đây trễ tới 6 giây làm PiP video thường cũng bị chặn nhầm)
+    BOOL yes = (gShortsOnScreenAt > 0 && CACurrentMediaTime() - gShortsOnScreenAt < 6.0) || gACGShortsTabActive;   // đang ở tab Short cũng tính, phòng nhịp nhận diện Short bị trễ
+    static CFTimeInterval lastYes = 0;   // giữ chặn thêm 3 giây sau lần nhận diện Short cuối: nhịp nhận diện chập chờn (log cũ: "thả" giữa lúc đang xem Short) không còn làm hở cửa
+    CFTimeInterval nowT = CACurrentMediaTime();
+    if (yes) lastYes = nowT;
+    return yes || (lastYes > 0 && nowT - lastYes < 3.0);
 }
 static BOOL AutoACShortsPiPBlocked(void) {
     if (![kPrefs boolForKey:kNoShortsPiPKey]) return NO;
@@ -18684,6 +18718,43 @@ static void AutoACInstallShortsPiPHooks(void) {
                 }
             }
             if (ms) free(ms);
+        }
+        // Cấu hình của YouTube (YTColdConfig/YTHotConfig…): tính năng "PiP cho Short" bật/tắt ngay từ cờ cấu hình. Quét các hàm BOOL không tham số có tên chứa
+        // (short|reel) và (pip|pictureinpicture) trong mọi lớp *Config* của app và trả NO khi công tắc bật. Không phụ thuộc nhận diện Short / thời điểm rời app.
+        {
+            unsigned int imgCount = 0;
+            const char **imgs = objc_copyImageNames(&imgCount);
+            NSString *mainPath = NSBundle.mainBundle.bundlePath ?: @"";
+            for (unsigned int ii = 0; ii < imgCount; ii++) {
+                if (!imgs[ii] || strstr(imgs[ii], mainPath.UTF8String) == NULL) continue;   // chỉ ảnh nằm trong app YouTube (executable + Frameworks)
+                unsigned int cc = 0;
+                const char **names = objc_copyClassNamesForImage(imgs[ii], &cc);
+                for (unsigned int ci = 0; ci < cc; ci++) {
+                    if (!strcasestr(names[ci], "config")) continue;
+                    NSString *cn = [NSString stringWithUTF8String:names[ci]];
+                    Class cls = NSClassFromString(cn);
+                    if (!cls) continue;
+                    unsigned int mc = 0;
+                    Method *ms = class_copyMethodList(cls, &mc);
+                    for (unsigned int mi = 0; mi < mc; mi++) {
+                        NSString *name = NSStringFromSelector(method_getName(ms[mi])), *low = name.lowercaseString;
+                        if ([name containsString:@":"]) continue;
+                        if (!([low containsString:@"short"] || [low containsString:@"reel"])) continue;
+                        if (!([low containsString:@"pictureinpicture"] || [low containsString:@"pip"])) continue;
+                        const char *t = method_getTypeEncoding(ms[mi]);
+                        if (!t || strncmp(t, "B16", 3) != 0) continue;
+                        if (AutoACHook(cn, name, NO, "B16", ^id(IMP original, SEL selector) {
+                            return ^BOOL(id self_) {
+                                if ([kPrefs boolForKey:kNoShortsPiPKey]) { gPiPYTBlocked++; return NO; }   // công tắc bật: YouTube coi như Short không có PiP
+                                return original ? ((BOOL (*)(id, SEL))original)(self_, selector) : NO;
+                            };
+                        })) [hooked addObject:[NSString stringWithFormat:@"%@.%@", cn, name]];
+                    }
+                    if (ms) free(ms);
+                }
+                if (names) free(names);
+            }
+            if (imgs) free(imgs);
         }
         gPiPYTHooked = hooked.count ? [hooked componentsJoinedByString:@", "] : @"(không có hàm khớp)";
     }
@@ -19581,6 +19652,7 @@ static NSDictionary<NSString *, NSString *> *AutoACEnglishTable(void) {
         @"Theo ngôn ngữ thiết bị": @"Use device language",
         @"Khi bật, sau khi video bắt đầu phát sẽ tự chọn phụ đề có sẵn trùng ngôn ngữ thiết bị. Nếu video không có phụ đề đúng ngôn ngữ đó thì không tự động dịch. Áp dụng từ video tiếp theo.": @"When on, picks the video's available subtitles matching the device language once playback starts. If the video has none in that language, it is not auto-translated. Applies from the next video.",
         @"Tắt short PIP": @"Disable Shorts PiP",
+        @"Tắt tự short PIP": @"Disable auto Shorts PiP",
         @"đã chặn PiP tự bật khi thoát Short": @"blocked auto PiP when leaving a Short",
         @"Không tự PiP khi thoát app": @"No auto PiP when leaving the app",
         @"Không tự bật hình trong hình cho Short khi thoát hoặc ẩn app. Cần mở lại app.": @"Does not auto-start Picture in Picture for Shorts when you leave or hide the app. Requires restarting the app.",
