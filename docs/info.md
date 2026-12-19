@@ -1,6 +1,6 @@
 # 📂 Cấu trúc hệ thống
 
-> ⏱️ Cập nhật **18/12/2026 11:18** (giờ Hà Nội) · 📁 **130** thư mục · 📄 **147693** tệp
+> ⏱️ Cập nhật **19/12/2026 09:49** (giờ Hà Nội) · 📁 **130** thư mục · 📄 **147693** tệp
 >
 > 🕸️ **[Mở đồ thị tương tác](https://2kgt.github.io/build/docs/tree.html)**
 
