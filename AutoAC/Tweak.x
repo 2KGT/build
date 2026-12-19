@@ -24,7 +24,7 @@ static void AutoACDumpTree(UIView *root, UIView *rel, int depth, int maxDepth, N
 #import "BuildInfo.h"
 #endif
 #ifndef TWEAK_BUILD_VERSION
-#define TWEAK_BUILD_VERSION @"2.1.203"
+#define TWEAK_BUILD_VERSION @"2.1.204"
 #endif
 #ifndef TWEAK_UPSTREAM_COUNT
 #define TWEAK_UPSTREAM_COUNT 0
@@ -8209,6 +8209,7 @@ static NSArray<NSNumber *> *AutoACOverlayResolveSlots(NSArray<NSNumber *> *desir
 // anchorMax = YES: ô cuối nằm ở maxC (hàng ngang, sát bánh răng / cụm icon gốc); NO: ô đầu nằm ở minC (cột dọc, từ trên xuống).
 static NSArray<NSNumber *> *AutoACOverlayGridCenters(NSArray<NSNumber *> *offs, CGFloat minC, CGFloat maxC, CGFloat step, CGFloat minStep, BOOL anchorMax) {
     NSInteger n = (NSInteger)offs.count;
+    if (!isfinite(minC) || !isfinite(maxC) || !isfinite(step) || step < 1.0) step = MAX(minStep, 1.0), minC = isfinite(minC) ? minC : 0, maxC = isfinite(maxC) ? maxC : minC;   // số đo hỏng → không chia cho 0
     CGFloat span = MAX(maxC - minC, 0.0);
     if (n > 1 && (CGFloat)(n - 1) * step > span) step = MAX(span / (CGFloat)(n - 1), minStep);   // thiếu chỗ: chỉ thu khoảng cách vừa đủ
     NSInteger M = MAX((NSInteger)floor(span / step + 0.001) + 1, n);
@@ -16768,7 +16769,7 @@ static void AutoACEnsurePlayerFloat(UIView *overlay) {
         // lưới đều theo bước, tựa vào cột bánh răng; chỉ bám đúng icon gốc khi nó nằm gần ô lưới (loại icon lạc / đang trượt)
         CGFloat cx = anchor - (CGFloat)k * step;
         if (freeCenters) {
-            cx = freeCenters[index].doubleValue;   // vị trí tự do do người dùng đặt
+            if (index < freeCenters.count) cx = freeCenters[index].doubleValue;   // vị trí tự do do người dùng đặt (kiểm tra chỉ số: đổi cỡ khung lúc thu phóng làm số ô đổi)
             if (!merge) {   // dính vào tâm icon gốc gần nhất (≤ 40% bước): hàng Overlay thẳng cột với autoplay/cast/CC/⚙️, không trôi lệch trái dần theo bước làm tròn
                 CGFloat bestD = step * 0.4, snapTo = cx;
                 for (NSNumber *col in columns) { CGFloat d = fabs(col.doubleValue - cx); if (d < bestD) { bestD = d; snapTo = col.doubleValue; } }
@@ -16777,6 +16778,7 @@ static void AutoACEnsurePlayerFloat(UIView *overlay) {
         }
         else if (!merge && k < columns.count && fabs(columns[k].doubleValue - cx) < 3.0) cx = columns[k].doubleValue;   // chỉ bám icon gốc khi nó nằm đúng ô lưới; không bám icon lệch (công tắc tự phát…) kẻo lệch cột với hàng dưới
         CGRect frame = CGRectMake(round(cx - size / 2), round(y), size, size);
+        if (!isfinite(frame.origin.x) || !isfinite(frame.origin.y)) continue;
         if (!CGRectEqualToRect(b.frame, frame)) b.frame = frame;
         AutoACApplyRowToolStyle(b);
         b.hidden = NO;
@@ -16931,7 +16933,7 @@ static void AutoACEnsureVerticalColumn(UIView *overlay, BOOL rightColumn) {
         if (b.superview != overlay) [overlay addSubview:b];
         CGFloat bx = colX, by;
         if (oneColumn) {
-            by = freeCenters ? freeCenters[(NSUInteger)i].doubleValue - iconSize / 2.0 : startY + (CGFloat)i * (iconSize + gap);
+            by = (freeCenters && (NSUInteger)i < freeCenters.count) ? freeCenters[(NSUInteger)i].doubleValue - iconSize / 2.0 : startY + (CGFloat)i * (iconSize + gap);
         } else {   // quá nhiều nút cho một cột: từng cột đầy rồi sang cột kế bên phía trong
             NSInteger ci = i / perCol, ri = i % perCol;
             bx = rightColumn ? colX - (CGFloat)ci * (iconSize + colGap) : colX + (CGFloat)ci * (iconSize + colGap);
@@ -17949,8 +17951,9 @@ static void AutoACEnsureBottomRow(UIView *bar, BOOL alphaOnly) {
             buttons[title] = b;
         }
         if (b.superview != host) [host addSubview:b];
-        CGFloat fx = freeCenters ? freeCenters[botIdx].doubleValue - size / 2.0 : startX + (CGFloat)botIdx * step;
+        CGFloat fx = (freeCenters && botIdx < freeCenters.count) ? freeCenters[botIdx].doubleValue - size / 2.0 : startX + (CGFloat)botIdx * step;
         CGRect frame = CGRectMake(round(fx + ccShift), round(y), size, size);
+        if (!isfinite(frame.origin.x) || !isfinite(frame.origin.y)) continue;   // số đo hỏng lúc thu phóng: bỏ qua, không gán khung NaN
         if (!CGRectEqualToRect(b.frame, frame)) b.frame = frame;
         AutoACApplyRowToolStyle(b);
         b.hidden = NO;
