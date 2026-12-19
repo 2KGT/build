@@ -856,6 +856,8 @@
 @class ASMDebugHostInformation;
 @class ASMDescriptionBlock;
 @class ASMDictionaryObservable;
+@class ASMDispatchInlineActionEventRequest;
+@class ASMDispatchInlineActionEventResponse;
 @class ASMDividerBlock;
 @class ASMDoubleArray;
 @class ASMErrorController;
@@ -917,6 +919,7 @@
 @class ASMIndexRequest;
 @class ASMIndexResponse;
 @class ASMInitialSearchScreenComponents;
+@class ASMInlineActionEventContextEntry;
 @class ASMIntArray;
 @class ASMInternalBridge;
 @class ASMInternalBridgeImpl;
@@ -1080,6 +1083,8 @@
 @class ASMStackItem;
 @class ASMStackItemContentUnit;
 @class ASMStackItemTrailingUnit;
+@class ASMStartInlineActionRequest;
+@class ASMStartInlineActionResponse;
 @class ASMStateChipUnit;
 @class ASMStringArray;
 @class ASMStrings;
@@ -2796,6 +2801,7 @@
 @class ELMCancellable;
 @class ELMCapabilitiesLoaderProxy;
 @class ELMCapabilitiesStore;
+@class ELMCapabilitiesStoreImpl;
 @class ELMCapabilitiesSubscriptionProcessorRegistrar;
 @class ELMCellController;
 @class ELMCellNode;
@@ -3072,6 +3078,7 @@
 @class ELMNDisplayLinkTarget;
 @class ELMNDoubleTapGestureRecognizer;
 @class ELMNEditableTextNodeView;
+@class ELMNEditableTextView;
 @class ELMNEnvironmentDataUtils;
 @class ELMNFontLoader;
 @class ELMNHoverGestureRecognizer;
@@ -4183,6 +4190,7 @@
 @class FOOTCAceParams;
 @class FOOTCActivityItem;
 @class FOOTCActivitySpec;
+@class FOOTCAiCameraFlowParams;
 @class FOOTCAllDataPond;
 @class FOOTCAuthUser;
 @class FOOTCBiteSizedNotice;
@@ -4210,6 +4218,7 @@
 @class FOOTCDescribeConsentFlowRequest;
 @class FOOTCDescribeConsentFlowResponse;
 @class FOOTCFacsSetting;
+@class FOOTCFlowSpecificParams;
 @class FOOTCFootprintsConsentFlowTexts;
 @class FOOTCFootprintsConsentFlowTexts_SettingSection;
 @class FOOTCFootprintsConsentFlowTexts_SettingSection_Example;
@@ -6758,6 +6767,8 @@
 @class GIKEXTFetchCapabilitiesFlowEvent;
 @class GIKEXTFreshInstallSignalEvent;
 @class GIKEXTIdentityKitIosExtension;
+@class GIKEXTInterruptHandlingFlowEvent;
+@class GIKEXTInterruptHandlingFlowEvent_EventOutcome;
 @class GIKEXTSignInStateEvent;
 @class GIKEXTSignInStateMutationEvent;
 @class GIKFeatureNames;
@@ -7333,6 +7344,7 @@
 @class GNPDecryptionResult;
 @class GNPDeliveredPayload;
 @class GNPDeliveredPayloadUtils;
+@class GNPDeliveryLatencyUtils;
 @class GNPDevicePayloadService;
 @class GNPDeviceTokenCounter;
 @class GNPDeviceTokenLifecycleService;
@@ -7411,6 +7423,7 @@
 @class GNPMediaAttachmentInfo;
 @class GNPMediaAttachmentService;
 @class GNPNoClientID;
+@class GNPNotificationDeliveryLatency;
 @class GNPNotificationFailureEvent;
 @class GNPNotificationInfo;
 @class GNPNotificationResponseHandler;
@@ -7683,6 +7696,7 @@
 @class GoogleConversionPing;
 @class GoogleFontLoader;
 @class GoogleGlobalExtensionRegistry;
+@class googlemac_iPhone_Lens_Classes_Components_ContextualInputs_ContextualInput_Proto;
 @class googlemac_iPhone_Lens_Classes_Components_Logging_CausalEventTrackingVEMetadata;
 @class googlemac_iPhone_Lens_Classes_Components_Logging_VEDInteractionData;
 @class googlemac_iPhone_Lens_Classes_Components_Logging_VEDInteractionData_CVE;
@@ -7709,6 +7723,7 @@
 @class googlemac_iPhone_Lens_Classes_Components_QueryExecutor_Query_RegionSearch;
 @class googlemac_iPhone_Lens_Classes_Components_QueryExecutor_Query_UserInteraction;
 @class googlemac_iPhone_Lens_Classes_Components_QueryExecutor_RequestID_Proto;
+@class googlemac_iPhone_Lens_Classes_Components_QueryExecutor_RequestIDConfig_Proto;
 @class googlemac_iPhone_Lens_Classes_Components_Silk_SilkConfiguration;
 @class googlemac_iPhone_Lens_Classes_Debug_DebugIndicator;
 @class googlemac_iPhone_Lens_Classes_Feedback_FeedbackController;
@@ -7904,6 +7919,8 @@
 @class googlemac_iPhone_Shared_Moneta_Dev_Core2_Classes_UI_Common_Data_Data;
 @class googlemac_iPhone_Shared_Moneta_Dev_Core2_Classes_UI_Common_Data_Data1;
 @class googlemac_iPhone_Shared_Moneta_Dev_Core2_Classes_UI_Common_Node_Node;
+@class googlemac_iPhone_Shared_Moneta_Dev_Core2_Classes_UI_Common_Node_TextField;
+@class googlemac_iPhone_Shared_Moneta_Dev_Core2_Classes_UI_Common_URLRedirectSecure_URLRedirectSecure;
 @class googlemac_iPhone_Shared_Moneta_Dev_Core2_Classes_Utilities_GWAUIViewUtilities;
 @class googlemac_iPhone_Shared_Moneta_Dev_Core2_Classes_Utilities_NSDateUtilities;
 @class googlemac_iPhone_Shared_Moneta_Dev_Core2_Impl;
@@ -7955,6 +7972,7 @@
 @class googlemac_iPhone_Shared_SSOAuth_Folsom_Private_SharedKeysService_Implementation_Implementation_ImplLib;
 @class googlemac_iPhone_Shared_SSOAuth_Folsom_Private_WebKitMessageService_Implementation_Implementation_ImplLib;
 @class googlemac_iPhone_Shared_SSOAuth_Folsom_Public_OctarineKeychainService_Implementation_Implementation_ImplLib;
+@class googlemac_iPhone_Shared_SSOAuth_Folsom_Public_SharedKeysRetrievalService_Implementation_ImplementationV2_ImplLib;
 @class googlemac_iPhone_Shared_Utils_URL_FSQueryParam;
 @class googlemac_iPhone_Shared_Utils_URL_HLQueryParam;
 @class googlemac_iPhone_SyncKit_Source_Common_Auth_AppAttest_device_check_with_service_protocol_conformance;
@@ -7966,19 +7984,29 @@
 @class googlemac_iPhone_YouTube_Modules_Account_ExternalPrivacyContextHTTPHeadersProvider_Impl_ImplLib;
 @class googlemac_iPhone_YouTube_Modules_Account_FeatureGates_Impl_ImplLib;
 @class googlemac_iPhone_YouTube_Modules_Account_FeatureGates_Impl_ImplLib1;
+@class googlemac_iPhone_YouTube_Modules_Account_LiteAccountSwitcherLauncher_Impl_ImplLib;
+@class googlemac_iPhone_YouTube_Modules_Account_LiteAccountSwitcherLauncher_Impl_ImplLib1;
+@class googlemac_iPhone_YouTube_Modules_Account_LiteAccountSwitcherLauncher_Impl_ImplLib2;
+@class googlemac_iPhone_YouTube_Modules_Account_LiteAccountSwitcherLauncher_Impl_ImplLib3;
+@class googlemac_iPhone_YouTube_Modules_Account_LiteAccountSwitcherLauncher_Impl_ImplLib4;
+@class googlemac_iPhone_YouTube_Modules_Account_LiteAccountSwitcherLauncher_Impl_ImplLib5;
 @class googlemac_iPhone_YouTube_Modules_Account_TimeManagementDefaultSettings_Impl_ImplLib;
 @class googlemac_iPhone_YouTube_Modules_Account_WhosWatching_YTIAccountItemRenderer_WhosWatching;
 @class googlemac_iPhone_YouTube_Modules_Account_WhosWatching_YTIThemedImageResourceRenderer_YTUtils;
 @class googlemac_iPhone_YouTube_Modules_Account_WhosWatching_YTIWhosWatchingAddAccountRenderer_YTUtils;
 @class googlemac_iPhone_YouTube_Modules_Account_WhosWatching_YTIWhosWatchingItemRenderer_YTUtils;
 @class googlemac_iPhone_YouTube_Modules_Account_WhosWatching_YTIWhosWatchingPageRenderer_YTUtils;
+@class googlemac_iPhone_YouTube_Modules_Account_YTAccountDataSourceBlockImpl;
+@class googlemac_iPhone_YouTube_Modules_Common_NSBundle_YTBundleSwift;
 @class googlemac_iPhone_YouTube_Modules_Common_SystemNotifications;
 @class googlemac_iPhone_YouTube_Modules_Common_UserDefaults_Statistics;
 @class googlemac_iPhone_YouTube_Modules_Common_YTNSNotificationNames;
+@class googlemac_iPhone_YouTube_Modules_Composition_Assets_Asset_CompositionAssetDownloaderImpl_ImplLib;
 @class googlemac_iPhone_YouTube_Modules_Creation_Camera_StillPhotoCamera;
 @class googlemac_iPhone_YouTube_Modules_Creation_Camera_StillPhotoCamera1;
 @class googlemac_iPhone_YouTube_Modules_Creation_Camera_StillPhotoCamera2;
 @class googlemac_iPhone_YouTube_Modules_Creation_Camera_StillPhotoCamera3;
+@class googlemac_iPhone_YouTube_Modules_Creation_Camera_StillPhotoCamera4;
 @class googlemac_iPhone_YouTube_Modules_Creation_CreationImageSegmentReorderController;
 @class googlemac_iPhone_YouTube_Modules_Creation_Editor_Swift;
 @class googlemac_iPhone_YouTube_Modules_Creation_MutateComposition_CompositionExtension;
@@ -8014,10 +8042,18 @@
 @class googlemac_iPhone_YouTube_Modules_LiveCreation_DebugLogger_Impl_ImplLib1;
 @class googlemac_iPhone_YouTube_Modules_LiveCreation_Presentation_GlassesNotifications;
 @class googlemac_iPhone_YouTube_Modules_LiveCreation_Presentation_React_PlayerMemoryPressureController;
+@class googlemac_iPhone_YouTube_Modules_LiveCreation_Presentation_Toolbelt_CollapsibleToolbeltController;
 @class googlemac_iPhone_YouTube_Modules_MDX_MDXRemoteScreenStreamingDiscovery;
 @class googlemac_iPhone_YouTube_Modules_Reel_Common_Categories_NSError_YTReel;
+@class googlemac_iPhone_YouTube_Modules_Reel_Features_AmbientBackground_ReelCinematicContainerController;
+@class googlemac_iPhone_YouTube_Modules_Reel_Features_AmbientBackground_ReelCinematicContainerController1;
+@class googlemac_iPhone_YouTube_Modules_Reel_Features_AmbientBackground_ReelCinematicContainerController2;
+@class googlemac_iPhone_YouTube_Modules_Reel_Features_AmbientBackground_ReelCinematicContainerController3;
+@class googlemac_iPhone_YouTube_Modules_Reel_Features_AmbientBackground_ReelCinematicContainerController4;
 @class googlemac_iPhone_YouTube_Modules_Reel_Features_ClearModeState_YTReelClearModeStateTriggerConditionEvaluator;
+@class googlemac_iPhone_YouTube_Modules_Reel_Features_EngagementPanel_ReelEngagementPanelSwipeToDismissController;
 @class googlemac_iPhone_YouTube_Modules_Reel_Features_Mute_TriggerCondition_YTReelPlayerMutedStateTriggerConditionEvaluator;
+@class googlemac_iPhone_YouTube_Modules_Reel_Features_SequenceIndex_YTReelSequenceIndexTriggerConditionEvaluator;
 @class googlemac_iPhone_YouTube_Modules_Reel_Features_UnderlayView_ReelCinematicContainerController;
 @class googlemac_iPhone_YouTube_Modules_Reel_Features_UnderlayView_ReelCinematicContainerController1;
 @class googlemac_iPhone_YouTube_Modules_Reel_Features_UnderlayView_ReelCinematicContainerController2;
@@ -8038,6 +8074,7 @@
 @class googlemac_iPhone_YouTube_Modules_Rendering_UI_DatePicker_DurationPickerView2;
 @class googlemac_iPhone_YouTube_Modules_Shell_Navigation_CommandNavigationEvent_Search;
 @class googlemac_iPhone_YouTube_Modules_Shell_Navigation_NavigationKey_Protos;
+@class googlemac_iPhone_YouTube_Modules_Studio_StudioElementsCommandExtensionRegistryProvider_Impl_ImplLib;
 @class googlemac_iPhone_YouTube_Modules_Watch_CinematicContainer_CinematicContainerSamplingHelper;
 @class googlemac_iPhone_YouTube_Modules_Watch_CinematicContainer_CinematicContainerVideoFrameStore;
 @class googlemac_iPhone_YouTube_Modules_Watch_CoordinatedPlayback_CoWatch_YTCoWatchController_Impl_ImplLib;
@@ -8079,6 +8116,7 @@
 @class googlemac_iPhone_YouTube_YouTube_Features_ExternalShare_URL_Utils;
 @class googlemac_iPhone_YouTube_YouTube_Features_ImmersiveLive_ContentPresenters_LiveMASZoomButtonView;
 @class googlemac_iPhone_YouTube_YouTube_Features_Notification_YTNotificationVerticalConfig_Impl_ImplLib;
+@class googlemac_iPhone_YouTube_YouTube_Features_Offline_Data_Sources_Models_YTDownloadsMetadataSnapshotEntityModel_EntityUtils;
 @class googlemac_iPhone_YouTube_YouTube_Features_Playables_UserDefaults_YTUserDefaults_MiniAppAds;
 @class googlemac_iPhone_YouTube_YouTube_Features_Playables_UserDefaults_YTUserDefaultsKeys_MiniAppAds;
 @class googlemac_iPhone_YouTube_YouTube_Features_PlayerOverlay_PlayerBarRendererCustomScrubberExtension;
@@ -8089,6 +8127,7 @@
 @class googlemac_iPhone_YouTube_YouTube_Features_Posts_PostsTextArt1;
 @class googlemac_iPhone_YouTube_YouTube_Features_Posts_PostsTextArt2;
 @class googlemac_iPhone_YouTube_YouTube_Features_Reel_Shorts_Camera_YTICameraRenderer_Camera;
+@class googlemac_iPhone_YouTube_YouTube_Features_Reel_Shorts_Creation_ShortsInspoHubCollectionAppearanceProvider;
 @class googlemac_iPhone_YouTube_YouTube_Features_Reel_Shorts_Effects_Carousel;
 @class googlemac_iPhone_YouTube_YouTube_Features_Reel_Shorts_Effects_Carousel_Carousel;
 @class googlemac_iPhone_YouTube_YouTube_Features_Reel_Shorts_Effects_Carousel_Carousel1;
@@ -8104,7 +8143,10 @@
 @class googlemac_iPhone_YouTube_YouTube_Features_Search_LocalSearchHistoryCommandHandler_Impl_ImplLib;
 @class googlemac_iPhone_YouTube_YouTube_Features_Search_SearchInnerTubeCommandRegistrationProvider_Impl_ImplLib;
 @class googlemac_iPhone_YouTube_YouTube_Features_Settings_YTISettingBooleanRenderer_LockableTimeManagementSettingItem;
+@class googlemac_iPhone_YouTube_YouTube_Features_Startup_ImageHintSourceSelector_Impl_ImplLib;
+@class googlemac_iPhone_YouTube_YouTube_Features_Startup_ImageHintUpdateHandler_Impl_ImplLib;
 @class googlemac_iPhone_YouTube_YouTube_Features_Upload_CommandHandlers_GetUploadFeedbackCommandHandler_Impl_ImplLib;
+@class googlemac_iPhone_YouTube_YouTube_Features_Watch_FadingHeaderGridCollectionViewFlowLayout;
 @class googlemac_iPhone_YouTube_YouTube_Presentation_YTAccountScopedCommandResponderEvent_fromSearchView;
 @class googlemac_iPhone_YouTube_YouTube_Presentation_YTRealTimeStartupMetadata;
 @class googlemac_Shared_Metrics_Clearcut_LogLoss_Extensions_DataExtensions;
@@ -8813,6 +8855,7 @@
 @class GSCExtendedCreation;
 @class GSCFifeUrl;
 @class GSCGPlusAccountBuilder;
+@class GSCHDRDecodeToken;
 @class GSCImageAnimator;
 @class GSCImageAnimatorDelegate;
 @class GSCImageCache;
@@ -9797,6 +9840,7 @@
 @class GWA2KeyboardAvoidingLayout;
 @class GWA2KeyboardDismissalTapGestureRecognizer;
 @class GWA2KeyboardInsetAdjuster;
+@class GWA2LayoutDirectionObservingView;
 @class GWA2LayoutPropertiesAccessor;
 @class GWA2LazyDataService;
 @class GWA2LazyLoaderData;
@@ -9955,6 +9999,8 @@
 @class GWA2URLRedirectNode;
 @class GWA2URLRedirectNodeSwift;
 @class GWA2URLRedirectSecureData;
+@class GWA2URLRedirectSecureManager;
+@class GWA2URLRedirectSecureManagerProtocol;
 @class GWA2Utilities;
 @class GWA2Validation;
 @class GWA2ValidationManager;
@@ -10235,6 +10281,7 @@
 @class GWAMandateForm;
 @class GWAMatchCardNumber;
 @class GWAMaxLengthFormatter;
+@class GWAMDCLayoutDirectionSentinelView;
 @class GWAMegalogs;
 @class GWAMegalogsContext;
 @class GWAMegalogsContextTimedEvent;
@@ -10404,6 +10451,11 @@
 @class HAMAudioDecoderFactory;
 @class HAMAudioDecoderSampleBufferSource;
 @class HAMAudioFormatConstraint;
+@class HAMAudioProcessor;
+@class HAMAudioProcessorChain;
+@class HAMAudioProcessorRun;
+@class HAMAudioRenderer;
+@class HAMAudioRendererDelegate;
 @class HAMAudioSessionDelegate;
 @class HAMAudioSessionEventObserver;
 @class HAMAudioTrackRenderer;
@@ -10510,6 +10562,7 @@
 @class HAMFormatSelectionEvent;
 @class HAMFrameSource;
 @class HAMFrameSourceDelegate;
+@class HAMGainAudioProcessor;
 @class HAMIdleTimer;
 @class HAMIdleTimerImpl;
 @class HAMInitializationChunk;
@@ -11644,6 +11697,7 @@
 @class LNSAPIPrecomputedSignal_PrecomputedOcr;
 @class LNSAPIPrecomputedSignals;
 @class LNSAPIPrefetchMetadata;
+@class LNSAPIPrefetchMetadata_VisualSuggestMetadata;
 @class LNSAPIQuaternion;
 @class LNSAPIQuaternionDouble;
 @class LNSAPIQueryEntry;
@@ -11774,6 +11828,7 @@
 @class LNSConnectionStatusMonitorProvider;
 @class LNSContactInfoBarcodeProperties;
 @class LNSContextualData;
+@class LNSContextualInput;
 @class LNSCreativeLibraryCoordinator;
 @class LNSCroppedImage;
 @class LNSCurvedBox;
@@ -12155,6 +12210,7 @@
 @class LNSMetalSobelQuads;
 @class LNSMetalTriangles;
 @class LNSModelAvailabilityService;
+@class LNSMultiCaptureGalleryModeEnumFeatureFlag;
 @class LNSMultimodalSearchBar;
 @class LNSMultimodalSearchBarDelegate;
 @class LNSMultimodalSearchController;
@@ -13909,6 +13965,7 @@
 @class MediaGeneration;
 @class MediaGenerationCommand;
 @class MediaGenerationConfig;
+@class MediaGeneratorClientGlobalConfig;
 @class MediaIngestion;
 @class MediaPicker;
 @class MediaPipe;
@@ -14500,6 +14557,7 @@
 @class MSCProfileSource;
 @class MSCProfileSourceUser;
 @class MSCSharedCache;
+@class MSCSharedCacheChangesHandlerToken;
 @class MSCSharedCacheGroup;
 @class MSCWipeouter;
 @class MSPDeferredImage;
@@ -14843,12 +14901,25 @@
 @class OfflineHints;
 @class OfflineMessage;
 @class OfflinePrivateHelpers;
+@class OGADSAccountOptionsAction;
 @class OGADSAccountTheme;
+@class OGADSAction;
 @class OGADSActionCardsEntry;
+@class OGADSActionPill;
+@class OGADSActionPill_Labels;
+@class OGADSActionPillItem;
+@class OGADSActionPillList;
+@class OGADSActionStack;
+@class OGADSActionStackList;
 @class OGADSAsyncDataRequest;
 @class OGADSAsyncDataResponse;
 @class OGADSBadgeInfo;
 @class OGADSBadgeRequestInfo;
+@class OGADSButton;
+@class OGADSButton_FilledStyle;
+@class OGADSButton_TextStyle;
+@class OGADSButtonSlot;
+@class OGADSCallbackTriggerAction;
 @class OGADSCalloutIdentifier;
 @class OGADSCalloutStateRequest;
 @class OGADSCalloutStateResponse;
@@ -14860,18 +14931,29 @@
 @class OGADSCardInfo_CardIdentifiers;
 @class OGADSCardInfo_ProgressBar;
 @class OGADSCardInfo_StorageActionExtension;
+@class OGADSCardsForLocation;
+@class OGADSCardsLayout;
+@class OGADSCardTheme;
+@class OGADSColorSpec;
 @class OGADSContext;
 @class OGADSContext_AndroidClientVersion;
 @class OGADSContext_IOSClientVersion;
+@class OGADSDismissAction;
+@class OGADSElementMetadata;
+@class OGADSExtendedFeatureData;
 @class OGADSFeatureCacheMetadata;
 @class OGADSFeatureInfoEntry;
 @class OGADSGetCustomCardDataRequest;
 @class OGADSGetCustomCardDataResponse;
+@class OGADSGraphic;
 @class OGADSInfoPerFeature;
+@class OGADSMenuItemIdentifiers;
 @class OGADSMobileDataRequest;
 @class OGADSMobileDataResponse;
 @class OGADSProfileBadge;
 @class OGADSRingInfo;
+@class OGADSSplitActionPill;
+@class OGADSTextCandidates;
 @class OGLAccount;
 @class OGLAccountAccessory;
 @class OGLAccountAccessoryViewDataSourceService;
@@ -15188,6 +15270,7 @@
 @class OGLInAppMessagesService;
 @class OGLInAppMessagesServiceUtils;
 @class OGLInAppMessageStorageActionExtension;
+@class OGLLegacyCacheUpdatingService;
 @class OGLLegacyExpressSignInViewController;
 @class OGLListItem;
 @class OGLListItemControlStateStyling;
@@ -15428,6 +15511,10 @@
 @class ORCH2CameraNodeProperties;
 @class ORCH2CameraResultingAction;
 @class ORCH2CameraTrigger;
+@class ORCH2CardNfcCondition;
+@class ORCH2CardNfcData;
+@class ORCH2CardNfcData_NfcParameters;
+@class ORCH2CardNfcSecureDataValue;
 @class ORCH2CardOcrData;
 @class ORCH2CardOcrNode;
 @class ORCH2CardOcrNodeProperties;
@@ -15734,6 +15821,7 @@
 @class ORCH2MonetData;
 @class ORCH2MultiActiveOptionReference;
 @class ORCH2NativeClientContext;
+@class ORCH2NativeClientContext_OptionalDependencySupport;
 @class ORCH2NavigationCondition;
 @class ORCH2NavigationData;
 @class ORCH2NavigationDataValue;
@@ -16079,6 +16167,7 @@
 @class OrchClientToken;
 @class OrchCommonClientParameters;
 @class OrchCommonParameters;
+@class OrchCommonParameters_RequestedBehavior;
 @class OrchComponentEnums;
 @class OrchComponentGroup;
 @class OrchComponentGroup_CardParameters;
@@ -18930,6 +19019,7 @@
 @class ShortsDeleteProjectDraftCommand;
 @class ShortsDisplaySuggestedMedia;
 @class ShortsEditorClientGlobalConfig;
+@class ShortsGalleryClientGlobalConfig;
 @class ShortsHandleAiRemixVideoCommand;
 @class ShortsImportAiExtensionVideo;
 @class ShortsImportAiObjectInsertionVideoMetadata;
@@ -18946,6 +19036,7 @@
 @class ShortsNavigateToEditor;
 @class ShortsNavigateToRecomposition;
 @class ShortsNavigateToUpload;
+@class ShortsPhotoLibraryUploadTask;
 @class ShortsPlayer;
 @class ShortsPlayerGlobalConfig;
 @class ShortsSearchClientUiShared;
@@ -19530,6 +19621,7 @@
 @class SSOFolsomSharedKeysResult;
 @class SSOFolsomSharedKeysRetrievalService;
 @class SSOFolsomSharedKeysRetrievalServiceImpl;
+@class SSOFolsomSharedKeysRetrievalServiceV2Impl;
 @class SSOFolsomSharedKeysService;
 @class SSOFolsomSharedKeysServiceImpl;
 @class SSOFolsomSharedKeysServiceV2;
@@ -19558,6 +19650,7 @@
 @class SSOFolsomWebKitMessageServiceImpl;
 @class SSOFolsomWebSharedKeysService;
 @class SSOFolsomWebSharedKeysServiceImpl;
+@class SSOFolsomWebViewUtils;
 @class SSOICloudPartialStateAccountMetadata;
 @class SSOICloudPartialStateExperimentState;
 @class SSOICloudPartialStateService;
@@ -20428,6 +20521,7 @@
 @class TCLLanguageToolsUnderstandResponseInfo;
 @class TCLLearnMoreInfo;
 @class TCLLensInfo;
+@class TCLLiveTranslateAudioEnvironmentSummary;
 @class TCLLiveTranslateMicrophoneModeInfo;
 @class TCLLiveTranslateWidgetInfo;
 @class TCLLookupDetailsInfo;
@@ -20578,6 +20672,7 @@
 @class TENORRenderRequest;
 @class TENORRenderResponse;
 @class TENORScalarProperty;
+@class TENORSize;
 @class TENORTextProperty;
 @class TENORVectorProperty;
 @class Test;
@@ -21363,6 +21458,7 @@
 @class WAPEnclaveLocalState_User;
 @class WAPEnclaveLocalState_WrappedPIN;
 @class Watch;
+@class WatchInterstitials;
 @class WatchPlayerClientGlobalConfig;
 @class WatchScrubbedTimestampView;
 @class WatchScrubbedTimestampViewDelegate;
@@ -21765,8 +21861,11 @@
 @class YCHLiveChatMembershipItemCellController;
 @class YCHLiveChatMembershipItemViewModel;
 @class YCHLiveChatMention;
+@class YCHLiveChatMentionAutocompleteBlockImpl;
+@class YCHLiveChatMentionAutocompleteList;
 @class YCHLiveChatMentionsAutocomplete;
 @class YCHLiveChatMentionsAutocompleteFactory;
+@class YCHLiveChatMentionSuggestion;
 @class YCHLiveChatMessageTierView;
 @class YCHLiveChatMessageTierViewDelegate;
 @class YCHLiveChatModeChangeCell;
@@ -22010,6 +22109,7 @@
 @class YTAccountStateToken;
 @class YTAccountStore;
 @class YTAccountStoreImpl;
+@class YTAccountSwitcherViewController;
 @class YTAccountUIResources;
 @class YTAcknowledgeChannelTouStrikeCommandHandler;
 @class YTAcknowledgeChannelTouStrikeCommandHandlerImpl;
@@ -22588,6 +22688,7 @@
 @class YTAppResolveUrlService;
 @class YTAppRootContainer;
 @class YTAppRootContainerPageStyleDelegate;
+@class YTAppRootContainerSubviewObserver;
 @class YTAppRootEngagementPanelController;
 @class YTAppRootEngagementPanelController__1122525005_SRLGeneratedFactoryProtocol;
 @class YTAppRootEngagementPanelControllerImpl;
@@ -23099,6 +23200,8 @@
 @class YTBAGridReflowOutput;
 @class YTBAHandleDeviceActionOptions;
 @class YTBAHandleDeviceActionOutput;
+@class YTBAHandOffUploadTaskOutput;
+@class YTBAHandOffUploadTaskResult;
 @class YTBAHasMicrophonePermissionOutput;
 @class YTBAHasMicrophonePermissionResult;
 @class YTBAImageEditorBlock;
@@ -23117,6 +23220,13 @@
 @class YTBALiteAccountSwitcherBlock;
 @class YTBALiteAccountSwitcherBlockMovableRef;
 @class YTBALiteAccountSwitcherBlockWeakRef;
+@class YTBALiveChatAutocompleteSelectSuggestionArgs;
+@class YTBALiveChatAutocompleteState;
+@class YTBALiveChatAutocompleteSuggestion;
+@class YTBALiveChatBlock;
+@class YTBALiveChatBlockImpl;
+@class YTBALiveChatBlockMovableRef;
+@class YTBALiveChatBlockWeakRef;
 @class YTBALoadingPageBlock;
 @class YTBALoadingPageBlockImpl;
 @class YTBALoadingPageBlockMovableRef;
@@ -23184,6 +23294,11 @@
 @class YTBAMiniAppAdCountdownBlockMovableRef;
 @class YTBAMiniAppAdCountdownBlockWeakRef;
 @class YTBAMiniAppAdCountdownProgress;
+@class YTBAMiniAppAdPlaybackControlBlock;
+@class YTBAMiniAppAdPlaybackControlBlockImpl;
+@class YTBAMiniAppAdPlaybackControlBlockMovableRef;
+@class YTBAMiniAppAdPlaybackControlBlockWeakRef;
+@class YTBAMiniAppAdTwoClickPromptState;
 @class YTBAMontageBlock;
 @class YTBAMontageBlockImpl;
 @class YTBAMontageBlockMovableRef;
@@ -23389,6 +23504,7 @@
 @class YTBaseInteractionDelegate;
 @class YTBaseInteractionObserver;
 @class YTBaseInteractionProtocol;
+@class YTBASelectSuggestionOptions;
 @class YTBaseLocationInnerTubeHTTPHeadersProvider;
 @class YTBaseModalEditorViewController;
 @class YTBaseModalEditorViewControllerDelegate;
@@ -23575,6 +23691,10 @@
 @class YTBAVoiceTranscriptionResult;
 @class YTBAWatchBreakSettings;
 @class YTBAWatchErrorInfo;
+@class YTBAWatchInterstitialFillerBlock;
+@class YTBAWatchInterstitialFillerBlockMovableRef;
+@class YTBAWatchInterstitialFillerBlockWeakRef;
+@class YTBAWatchInterstitialInput;
 @class YTBAWatchPageFillerBlock;
 @class YTBAWatchPageFillerBlockMovableRef;
 @class YTBAWatchPageFillerBlockWeakRef;
@@ -24067,6 +24187,8 @@
 @class YTColdConfigCrossPlatformCoreClientGlobalConfigImpl;
 @class YTColdConfigDesignSystemFoundations;
 @class YTColdConfigDesignSystemFoundationsImpl;
+@class YTColdConfigEffectsClientGlobalConfig;
+@class YTColdConfigEffectsClientGlobalConfigImpl;
 @class YTColdConfigElementsClient;
 @class YTColdConfigElementsClientImpl;
 @class YTColdConfigFeedsSystemClient;
@@ -24074,6 +24196,7 @@
 @class YTColdConfigGameplayClient;
 @class YTColdConfigGameplayClientImpl;
 @class YTColdConfigGrowthPlatformClientConfig;
+@class YTColdConfigGrowthPlatformClientConfigImpl;
 @class YTColdConfigGrowthPlatformClientShared;
 @class YTColdConfigGrowthPlatformClientSharedImpl;
 @class YTColdConfigHomeClient;
@@ -24090,7 +24213,9 @@
 @class YTColdConfigKidsClientConfigImpl;
 @class YTColdConfigLiveConsumptionClientConfig;
 @class YTColdConfigLiveConsumptionClientConfigImpl;
+@class YTColdConfigLoggingClient;
 @class YTColdConfigLoggingClientExtended;
+@class YTColdConfigLoggingClientImpl;
 @class YTColdConfigMainAppCoreClient;
 @class YTColdConfigMainAppCoreClientImpl;
 @class YTColdConfigMainAppOfflineClient;
@@ -24138,6 +24263,7 @@
 @class YTColdConfigWatchUiClientGlobalConfigImpl;
 @class YTColdConfigYouthClient;
 @class YTColdConfigYouthClientImpl;
+@class YTColdStartPushNotificationBuffer;
 @class YTCollaboratorInfoCardContentCell;
 @class YTCollapsedPlayerUIResponderProvider;
 @class YTCollapsibleAdCtaView;
@@ -24506,7 +24632,10 @@
 @class YTCrashRestoreVideoController;
 @class YTCrashRestoreVideoControllerConfig;
 @class YTCrashRestoreVideoControllerImpl;
+@class YTCRAssetDownloader;
+@class YTCRAssetDownloadRequest;
 @class YTCRAssetManager;
+@class YTCRAssetSignature;
 @class YTCRAudioSessionHelper;
 @class YTCRAudioStream;
 @class YTCRC2paEmbedder;
@@ -24529,6 +24658,7 @@
 @class YTCRClientLogger;
 @class YTCRClientLoggerImpl;
 @class YTCRComposition;
+@class YTCRCompositionAssetDownloaderImpl;
 @class YTCRCompositionRuntime;
 @class YTCRCompositionRuntimeConfiguration;
 @class YTCRCompositionRuntimeConfigurationBuilder;
@@ -24871,6 +25001,9 @@
 @class YTCreationImageEditorAudioPlaybackController;
 @class YTCreationImageEditorBlockImpl;
 @class YTCreationImageEditorBlockImplDelegate;
+@class YTCreationImageEditorBridge;
+@class YTCreationImageEditorBridgeImpl;
+@class YTCreationImageEditorBridgeOptions;
 @class YTCreationImageEditorCellModel;
 @class YTCreationImageEditorCollectionViewCell;
 @class YTCreationImageEditorCollectionViewController;
@@ -25195,6 +25328,7 @@
 @class YTCreationPlaybackCoordinator;
 @class YTCreationPlaybackElementsNodeClassRegistryProvider;
 @class YTCreationPlaybackElementsNodeClassRegistryProviderProtocol;
+@class YTCreationPlayheadSnapshotTracker;
 @class YTCreationPollStickerView;
 @class YTCreationPositionableLayerSnapshotContent;
 @class YTCreationPositionableLayerSnapshotContentDataSource;
@@ -25426,8 +25560,10 @@
 @class YTCreationTrimAssetExporterDelegate;
 @class YTCreationTrimAssetExporterOutputOptions;
 @class YTCreationTrimBodyViewController;
+@class YTCreationTrimCropPlayerView;
 @class YTCreationTrimCropPlayerViewController;
 @class YTCreationTrimCropPlayerViewControllerDelegate;
+@class YTCreationTrimCropPlayerViewDelegate;
 @class YTCreationTrimFooterViewController;
 @class YTCreationTrimHeaderViewController;
 @class YTCreationTrimHeaderViewControllerDelegate;
@@ -25504,6 +25640,7 @@
 @class YTCRExportOutputConfig_VideoParams_DynamicResolutionConstraints;
 @class YTCRInnertubeContextProvider;
 @class YTCRIosLutLocalUriProviderResources;
+@class YTCRIosSegmenterModelLocalUriProviderResources;
 @class YTCRIosVsyncProviderHelper;
 @class YTCriticalRequests;
 @class YTCriticalRequestsHandler;
@@ -25536,6 +25673,7 @@
 @class YTCRStatusOr;
 @class YTCRStringViewAdditions;
 @class YTCRTimelineController;
+@class YTCRTransmuxEligibilityBridge;
 @class YTCRUDBackedUserDefaults;
 @class YTCRVideoStream;
 @class YTCRWrappedClientEvent;
@@ -25821,6 +25959,7 @@
 @class YTDismissReelBottomSheetCommandHandlerImpl;
 @class YTDismissSectionResponderEvent;
 @class YTDismissSharePanelResponderEvent;
+@class YTDismissStateModel;
 @class YTDismissToastResponderEvent;
 @class YTDismissWebViewBrowserCommandHandler;
 @class YTDismissWebViewBrowserCommandHandlerImpl;
@@ -25928,6 +26067,7 @@
 @class YTDownloadsMetadataAggregator;
 @class YTDownloadsMetadataAggregatorImpl;
 @class YTDownloadsMetadataSnapshot;
+@class YTDownloadsMetadataSnapshotEntityModel;
 @class YTDownloadsPage;
 @class YTDownloadsPageBannerEntityModel;
 @class YTDownloadsPageBannerFeedItemFactory;
@@ -25989,6 +26129,7 @@
 @class YTDownloadsSettingsObserver;
 @class YTDownloadsSettingsObserverImpl;
 @class YTDownloadStatusEntityModel;
+@class YTDownsampledImageBlur;
 @class YTDownwardPanInteractionController;
 @class YTDraggableView;
 @class YTDraggableViewDelegate;
@@ -26635,6 +26776,7 @@
 @class YTELMRuntimeConfigFactoryImpl;
 @class YTELMRuntimeConfigImpl;
 @class YTELMSignatureVerifier;
+@class YTELMStampedCSNCaptureSession;
 @class YTELMStore;
 @class YTELMStoreImpl;
 @class YTELMSubscriptionProcessorRegistrar;
@@ -26965,6 +27107,9 @@
 @class YTFactoryHelper;
 @class YTFadingHeaderCollectionViewDelegateFlowLayout;
 @class YTFadingHeaderCollectionViewFlowLayout;
+@class YTFadingHeaderGridCollectionViewFlowLayout;
+@class YTFadingHeaderLayout;
+@class YTFadingHeaderLayoutCalculator;
 @class YTFAInt32FormField;
 @class YTFakeChannelEntityModel;
 @class YTFamilyCreateFlowGelEventController;
@@ -27090,6 +27235,7 @@
 @class YTFirebaseLogger;
 @class YTFirebaseOnDeviceConversionMeasurementService;
 @class YTFirebaseOnDeviceConversionMeasurementServiceImpl;
+@class YTFirstPartyShareFileImporter;
 @class YTFirstTimeSignInController;
 @class YTFirstTimeSignInStateController;
 @class YTFirstTimeSignInStateControllerImpl;
@@ -27301,6 +27447,10 @@
 @class YTGenericAttestationControllerImpl;
 @class YTGenericClientEventExperimentLogger;
 @class YTGenericClientEventExperimentLoggerImpl;
+@class YTGenericEventMonitor;
+@class YTGenericEventMonitorImpl;
+@class YTGenericEventStore;
+@class YTGenericEventStoreImpl;
 @class YTGenericLatencyTickLogger;
 @class YTGenericLensCardStateEntityModel;
 @class YTGenericPromoCell;
@@ -27612,6 +27762,7 @@
 @class YTHintViewAnchor;
 @class YTHintViewDelegate;
 @class YTHomeAutoPullToRefreshPreTriggerDepth;
+@class YTHomeLandingPushStateController;
 @class YTHomeLocationConditionalCommandHandler;
 @class YTHomeLocationConditionalCommandHandlerImpl;
 @class YTHomeOfflineBrowseResponse;
@@ -27669,7 +27820,11 @@
 @class YTHotConfigClientInfraClientConfigImpl;
 @class YTHotConfigCommercePlatformClient;
 @class YTHotConfigCommercePlatformClientImpl;
+@class YTHotConfigConnectionsClient;
+@class YTHotConfigConnectionsClientImpl;
 @class YTHotConfigExperimentFlagObserver;
+@class YTHotConfigFeedsSystemClient;
+@class YTHotConfigFeedsSystemClientImpl;
 @class YTHotConfigGameplayClient;
 @class YTHotConfigGameplayClientImpl;
 @class YTHotConfigGameplayClientShared;
@@ -27678,6 +27833,8 @@
 @class YTHotConfigHomeClientImpl;
 @class YTHotConfigImmersiveWatchClientGlobalConfig;
 @class YTHotConfigImmersiveWatchClientGlobalConfigImpl;
+@class YTHotConfigInteractiveStickersCreationClientGlobalConfig;
+@class YTHotConfigInteractiveStickersCreationClientGlobalConfigImpl;
 @class YTHotConfigIosClientGlobalConfig;
 @class YTHotConfigIosClientGlobalConfigImpl;
 @class YTHotConfigIosPlayerClientSharedConfig;
@@ -27689,11 +27846,15 @@
 @class YTHotConfigObserver;
 @class YTHotConfigPdgClient;
 @class YTHotConfigPdgClientImpl;
+@class YTHotConfigPostsCreatorClient;
+@class YTHotConfigPostsCreatorClientImpl;
 @class YTHotConfigProtocol;
 @class YTHotConfigShortsConsumptionClientGlobalConfig;
 @class YTHotConfigShortsConsumptionClientGlobalConfigImpl;
 @class YTHotConfigShortsCreationClientGlobalConfig;
 @class YTHotConfigShortsCreationClientGlobalConfigImpl;
+@class YTHotConfigShortsEditorClientGlobalConfig;
+@class YTHotConfigShortsEditorClientGlobalConfigImpl;
 @class YTHotConfigShortsPlayerGlobalConfig;
 @class YTHotConfigShortsPlayerGlobalConfigImpl;
 @class YTHotConfigYouthClient;
@@ -28597,6 +28758,7 @@
 @class YTIChatMetadata;
 @class YTIChatMetadataMask;
 @class YTIChatVisibilityEndpoint;
+@class YTICheatsheetHint;
 @class YTICheckBooleanEntityCommand;
 @class YTICheckboxData;
 @class YTICheckboxSurveyHatsImpressionRenderer;
@@ -28727,6 +28889,7 @@
 @class YTIClientStoreInfo;
 @class YTIClientTaggedPostedText;
 @class YTIClientTaggedShareEntity;
+@class YTIClientToolCreationContext;
 @class YTIClientToolPollerStateExtension;
 @class YTIClientTransportToken;
 @class YTIClientVeSpec;
@@ -28952,6 +29115,7 @@
 @class YTICompositionAssetExtensionData;
 @class YTICompositionAssetExtensionMatcher;
 @class YTICompositionAssetFormat;
+@class YTICompositionAssetIdsMatcher;
 @class YTICompositionAssetKindMatcher;
 @class YTICompositionAssetMatcher;
 @class YTICompositionAssetMatcher_AllOf;
@@ -29493,6 +29657,7 @@
 @class YTIDownloadsAvatarImageProcessor;
 @class YTIDownloadsBrowseParams;
 @class YTIDownloadsDataFilter;
+@class YTIDownloadsMetadataSnapshotEntity;
 @class YTIDownloadsPageBannerEntity;
 @class YTIDownloadsPageContinuationParams;
 @class YTIDownloadsPageContinuationParams_BannerSectionContinuation;
@@ -30051,6 +30216,10 @@
 @class YTIGenericAttestationExecution;
 @class YTIGenericClientExperimentEvent;
 @class YTIGenericContainerEventTrackingHotConfig;
+@class YTIGenericEventMonitoring;
+@class YTIGenericEventMonitoring_EventMetric;
+@class YTIGenericEventMonitoring_GroupMetric;
+@class YTIGenericEventMonitoring_ScenarioMetric;
 @class YTIGenericLensCardStateEntity;
 @class YTIGenericPromoRenderer;
 @class YTIGenLikenessEnablementWebViewDelegate;
@@ -30483,6 +30652,9 @@
 @class YTIImageAttachmentSource;
 @class YTIImageCarouselCellTemplate;
 @class YTIImageCarouselEditorRenderer;
+@class YTIImageHint;
+@class YTIImageHint_ImageSourcesWrapper;
+@class YTIImageHintUpdate;
 @class YTIImageLoadInfo;
 @class YTIImagePollEditorCellTemplate;
 @class YTIImagePollEditorRenderer;
@@ -30874,6 +31046,7 @@
 @class YTILatencyActionInfo_RequestId;
 @class YTILatencyActionInfo_SearchUiContext;
 @class YTILatencyActionInfo_ShortsEffectLoadContext;
+@class YTILatencyActionInfo_TapInteractionInfo;
 @class YTILatencyActionInfo_TranscodingContext;
 @class YTILatencyActionInfo_VideoMetadataParsingContext;
 @class YTILatencyActionPlayerInfo;
@@ -30907,6 +31080,8 @@
 @class YTILicenseRequest;
 @class YTILicenseResponse;
 @class YTILidarSDKConfig;
+@class YTILifaRecompositeLayout;
+@class YTILifaRecompositeRenderer;
 @class YTILightsourceColorPaletteData;
 @class YTILikeButtonRenderer;
 @class YTILikeButtonSupportedRenderers;
@@ -31038,6 +31213,7 @@
 @class YTILiveCreationAudioTrackInfo;
 @class YTILiveCreationBroadcastSchedule;
 @class YTILiveCreationCameraMetrics;
+@class YTILiveCreationCameraMetrics_CameraDetails;
 @class YTILiveCreationContext;
 @class YTILiveCreationCoStreamingConnection;
 @class YTILiveCreationCoStreamingConnection_CoStreamingMediaSessionInfo;
@@ -31197,6 +31373,8 @@
 @class YTImageFetcherService;
 @class YTImageFetcherTask;
 @class YTImageFromData;
+@class YTImageHintSourceSelectorPrimer;
+@class YTImageHintUpdateHandler;
 @class YTImageLoadResponderEvent;
 @class YTImageManipulation;
 @class YTImageMemoryCache;
@@ -32337,6 +32515,7 @@
 @class YTInnerTubeResponseParser;
 @class YTInnerTubeResponseWrapper;
 @class YTInnerTubeRetryTaskController;
+@class YTInnerTubeRetryTaskControllerImpl;
 @class YTInnerTubeRolloutTokenController;
 @class YTInnerTubeSectionController;
 @class YTInnerTubeSectionControllerMatchingRegistrationProvider;
@@ -32365,6 +32544,7 @@
 @class YTInnerTubeUIServiceMapperImpl;
 @class YTInnerTubeUIServiceProxyInfoProvider;
 @class YTInnerTubeUIServiceWithCancellation;
+@class YTInnerTubeUIServiceWithEngagementType;
 @class YTInnerTubeUIServiceWithErrorResponse;
 @class YTInnerTubeUIServiceWithInitialResponse;
 @class YTInnerTubeUIServiceWithInnerTubeDrivenInitialResponse;
@@ -32468,6 +32648,8 @@
 @class YTInteractionLoggingStateController;
 @class YTInteractionLoggingStateControllerImpl;
 @class YTInteractionLoggingUtils;
+@class YTInteractionTrace;
+@class YTInteractionTraceHandle;
 @class YTInteractiveSticker;
 @class YTInteractiveTabbedHeaderRenderer;
 @class YTInteractiveTabbedHeaderView;
@@ -33512,6 +33694,7 @@
 @class YTIReelPlayerPersistentEducationRenderer_TriggerTime;
 @class YTIReelPlayerScrubber;
 @class YTIReelPlayerScrubberRenderer;
+@class YTIReelSequenceIndexTriggerCondition;
 @class YTIReelShowAnimationCommand;
 @class YTIReelSplashTitleScrimData;
 @class YTIReelsPlayerOverlayLayoutRenderer;
@@ -34140,6 +34323,7 @@
 @class YTIShortsCreationData_TrimData_StartPointSelection;
 @class YTIShortsCreationData_VolumeTrackData;
 @class YTIShortsCreationDeepLinkParams;
+@class YTIShortsCreationEditorConfig;
 @class YTIShortsCreationEndpoint;
 @class YTIShortsCreationEngagementPanelContentRenderer;
 @class YTIShortsCreationEngagementPanelDataEntity;
@@ -34230,6 +34414,8 @@
 @class YTIShortsProjectStateContextFormData;
 @class YTIShortsRemixSourceSegment;
 @class YTIShortsSegmentImportRenderer;
+@class YTIShortsShelfHint;
+@class YTIShortsShelfImageLayoutHint;
 @class YTIShortsShowClipTrimBottomSheetCommand;
 @class YTIShortsShowProjectDraftsListBottomSheetCommand;
 @class YTIShortsShowSegmentImportBottomSheetCommand;
@@ -35440,6 +35626,7 @@
 @class YTIVideoActionsRenderer;
 @class YTIVideoAd;
 @class YTIVideoAd_VideoAdBreakOffset;
+@class YTIVideoAdHostPlaybackData;
 @class YTIVideoAdOverlaySupportedRenderers;
 @class YTIVideoAdPlayerOverlayRenderer;
 @class YTIVideoAdRenderer;
@@ -36075,6 +36262,9 @@
 @class YTLCCaptureThumbnailView;
 @class YTLCCaptureThumbnailViewController;
 @class YTLCCaptureThumbnailViewControllerDelegate;
+@class YTLCCollapsibleToolbelt;
+@class YTLCCollapsibleToolbeltController;
+@class YTLCCollapsibleToolbeltControllerImpl;
 @class YTLCColors;
 @class YTLCCompositePreviewView;
 @class YTLCContentPlaybackStateProvider;
@@ -36183,6 +36373,7 @@
 @class YTLCPresentationUtils;
 @class YTLCPreview;
 @class YTLCPreviewFilter;
+@class YTLCPreviewTileToolbeltLayout;
 @class YTLCQuickActionButton;
 @class YTLCQuickActionButtonDelegate;
 @class YTLCReactController;
@@ -36814,6 +37005,9 @@
 @class YTMiniAppAdsManager;
 @class YTMiniAppAdsManagerImpl;
 @class YTMiniAppAdsUtils;
+@class YTMiniAppAdTwoClickPlaybackManager;
+@class YTMiniAppAdTwoClickPlaybackObserver;
+@class YTMiniAppAdTwoClickPromptStateObserver;
 @class YTMiniAppContextProvider;
 @class YTMiniAppDelegate;
 @class YTMiniAppDelegateFocusListener;
@@ -37042,6 +37236,7 @@
 @class YTMutableDataFreshnessEntityModel;
 @class YTMutableDatasModel;
 @class YTMutableDateModel;
+@class YTMutableDismissStateModel;
 @class YTMutableDnaRecapEntityModel;
 @class YTMutableDoubleTapToSeekEntityModel;
 @class YTMutableDownloadedVideoWithContextEntity_CollageThumbnailModel;
@@ -37049,6 +37244,7 @@
 @class YTMutableDownloadedVideoWithContrextPlaylistEntityThumbnailParamsModel;
 @class YTMutableDownloadFormatModel;
 @class YTMutableDownloadQualityPickerEntityModel;
+@class YTMutableDownloadsMetadataSnapshotEntityModel;
 @class YTMutableDownloadsPageBannerEntityModel;
 @class YTMutableDownloadsPageFeatureVisibilityModel;
 @class YTMutableDownloadsPageManualDownloadsHeaderEntityModel;
@@ -37422,6 +37618,7 @@
 @class YTNavigationBarCustomTitleView;
 @class YTNavigationBarProtocol;
 @class YTNavigationBarTitleView;
+@class YTNavigationBarTitleViewAlignmentProtocol;
 @class YTNavigationButtonSizeUpdatedDelegate;
 @class YTNavigationCommandHandler;
 @class YTNavigationCommandHandlerEntryProtocol;
@@ -37879,6 +38076,7 @@
 @class YTOfflineSuspenseHelper;
 @class YTOfflineSystemHealthLoggingController;
 @class YTOfflineSystemHealthLoggingControllerImpl;
+@class YTOfflineThumbnailColorUtils;
 @class YTOfflineThumbnailDetails;
 @class YTOfflineTracklistCaptionController;
 @class YTOfflineTracklistCaptionControllerImpl;
@@ -38386,6 +38584,7 @@
 @class YTPlatformDetailsProviderImpl;
 @class YTPlayabilityResolutionConfirmAlertViewController;
 @class YTPlayabilityResolutionConfirmDialogController;
+@class YTPlayabilityResolutionInterstitialOverlayProtocol;
 @class YTPlayabilityResolutionLoginAlertViewController;
 @class YTPlayabilityResolutionOverlayViewController;
 @class YTPlayabilityResolutionOverlayViewController_1997040129_SRLGeneratedFactoryProtocol;
@@ -38811,6 +39010,8 @@
 @class YTPlaylistPanelControlsIconButton;
 @class YTPlaylistPanelControlsView;
 @class YTPlaylistPanelControlsViewDelegate;
+@class YTPlaylistPanelFooterContainerViewController;
+@class YTPlaylistPanelFooterUpdating;
 @class YTPlaylistPanelLinkCell;
 @class YTPlaylistPanelProminentThumbnailVideoCell;
 @class YTPlaylistPanelProminentThumbnailVideoCellController;
@@ -38850,6 +39051,7 @@
 @class YTPlaylistVideoListSectionController;
 @class YTPlaylistVideoListSectionControllerPlaylistIDRegistry;
 @class YTPlaylistVideoListSectionControllerPlaylistIDRegistryImpl;
+@class YTPlaylistVideoListSectionControllerProtocol;
 @class YTPolicySchoolService;
 @class YTPolicySchoolServiceImpl;
 @class YTPollActionService;
@@ -38910,8 +39112,10 @@
 @class YTPostsCreationFlowLoggingController;
 @class YTPostsCreationImageGallerySource;
 @class YTPostsCreationImageSourceExtensionElementsRegistry;
+@class YTPostsCreationModeExitHandler;
 @class YTPostsCreationModesController;
 @class YTPostsCreationModesController__247239035_GeneratedFactoryImpl;
+@class YTPostsCreationNavigationBar;
 @class YTPostsCreationTabController;
 @class YTPostsCreationTabControllerDelegate;
 @class YTPostsCreationTypeSwitcherView;
@@ -38947,6 +39151,7 @@
 @class YTPostsInfoBannerController;
 @class YTPostsInfoBannerViewModel;
 @class YTPostsLimitedTextInputView;
+@class YTPostsModalAccessibilityScope;
 @class YTPostsNavigateToImageEditorEntryModel;
 @class YTPostsOverlayMeasuredViewConfiguration;
 @class YTPostsRfaViewController;
@@ -39202,6 +39407,9 @@
 @class YTReelAmbientBackdropPrewarmer;
 @class YTReelAmbientBackdropPrewarming;
 @class YTReelAmbientExpansionController;
+@class YTReelAmbientScrollingCoordinator;
+@class YTReelAmbientScrollingCoordinatorDelegate;
+@class YTReelAudioTrackMenuController;
 @class YTReelAutoAdvanceController;
 @class YTReelAutoAdvanceControllerDelegate;
 @class YTReelAutoAdvancePlaybackContextProvider;
@@ -39256,6 +39464,7 @@
 @class YTReelEmergencyBufferTrackerImpl;
 @class YTReelEngagementPanelLayout;
 @class YTReelEngagementPanelLayoutDelegate;
+@class YTReelEngagementPanelSwipeToDismissController;
 @class YTReelEngagementPanelTransitionCoordinator;
 @class YTReelEngagementPanelTransitionDelegate;
 @class YTReelEngagementPanelVisibilityTracker;
@@ -39342,6 +39551,8 @@
 @class YTReelOverlayInsetsProvider;
 @class YTReelPageInteractionLoggingController;
 @class YTReelPageInteractionLoggingControllerDelegate;
+@class YTReelPageOverlayVisibilityObserver;
+@class YTReelPageOverlayVisibilityTracker;
 @class YTReelPageSnapshot;
 @class YTReelPausableTimer;
 @class YTReelPausedStateCarouselView;
@@ -39414,6 +39625,10 @@
 @class YTReelSearchVisibilityObserver;
 @class YTReelSequenceController;
 @class YTReelSequenceControllerDelegate;
+@class YTReelSequenceIndexController;
+@class YTReelSequenceIndexControllerResponderProvider;
+@class YTReelSequenceIndexObserver;
+@class YTReelSequenceIndexTriggerConditionEvaluator;
 @class YTReelSequenceItem;
 @class YTReelSequenceItemSource;
 @class YTReelSequenceMutationLogger;
@@ -39480,6 +39695,7 @@
 @class YTReelWatchEndpointDataEntityModel;
 @class YTReelWatchEndpointRemovedTriggerAdapter;
 @class YTReelWatchEndpointRemovedTriggerAdapterImpl;
+@class YTReelWatchEngagementPanelLayoutObserver;
 @class YTReelWatchEngagementPanelState;
 @class YTReelWatchErrorController;
 @class YTReelWatchErrorView;
@@ -40420,6 +40636,7 @@
 @class YTShortsClipEditPlayerImpl;
 @class YTShortsClipEditPlayerObserver;
 @class YTShortsClipEditSegment;
+@class YTShortsClipEditSegmentProvider;
 @class YTShortsClipEditSegmentSelectedEvent;
 @class YTShortsClipEditTimelineCell;
 @class YTShortsClipEditTimelineCellController;
@@ -40550,6 +40767,7 @@
 @class YTShortsEditorChatProjectStateUtils;
 @class YTShortsEditorClipTrimController;
 @class YTShortsEditorClipTrimControllerObserver;
+@class YTShortsEditorClipTrimControlling;
 @class YTShortsEditorClipTrimTimedOverlay;
 @class YTShortsEditorClipTrimTimedOverlaySegmentSpanModel;
 @class YTShortsEditorClipTrimTimedOverlaySegmentSpanModelBuilder;
@@ -40754,6 +40972,7 @@
 @class YTShortsInnerTubeTopControllerRegistrationProviderImplDepsImpl;
 @class YTShortsInspoHubAudioFeatureController;
 @class YTShortsInspoHubAudioFeatureControllerDelegate;
+@class YTShortsInspoHubCollectionAppearanceProvider;
 @class YTShortsInspoHubCreationModesController;
 @class YTShortsInspoHubCreationModesController__811690788_GeneratedFactoryImpl;
 @class YTShortsInteractionLoggingController;
@@ -40832,6 +41051,7 @@
 @class YTShortsPhotoLibraryAssetRequestDelegate;
 @class YTShortsPhotoLibraryAssetUtil;
 @class YTShortsPhotoLibraryCellSelectionController;
+@class YTShortsPhotoLibraryUploadTask;
 @class YTShortsPlaybackDataSource;
 @class YTShortsPlaybackDataSourceImpl;
 @class YTShortsPlayerResponseSource;
@@ -41838,6 +42058,7 @@
 @class YTSuspenseCommandHandlerImpl;
 @class YTSuspenseCommandObserver;
 @class YTSuspenseCommandRouterHandler;
+@class YTSuspenseContentParentController;
 @class YTSuspenseContinuationInfo;
 @class YTSuspenseDataManager;
 @class YTSuspenseDataManagerImpl;
@@ -42987,6 +43208,7 @@
 @class YTWatchNextStateResponderProvider;
 @class YTWatchNextUpsellController;
 @class YTWatchNextUpsellControllerImpl;
+@class YTWatchNextUpsellControllerPlaybackContextProvider;
 @class YTWatchNextView;
 @class YTWatchNextViewController;
 @class YTWatchNextWatchService;

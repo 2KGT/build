@@ -1,8 +1,8 @@
 # Thay đổi dump · YouTubeHeader
 
-- Phiên bản app: **21.46.3 → 21.49.5**
-- Class: **+615** mới · **−2566** mất
-- Selector (trong class còn tồn tại): **+4947** · **−1809**
+- Phiên bản app: **21.49.5 → 21.50.4**
+- Class: **+166** mới · **−2837** mất
+- Selector (trong class còn tồn tại): **+2467** · **−787**
 - Dự án có hook dùng dump này: `AutoAC`, `Liquid`
 
 ## 🪝 Hook của bạn
@@ -52,44 +52,44 @@
 - `ADSAPIPublisherRootIds`
 
 ## Class mới (tối đa 40)
-- `ASMPaymentsBridgeImpl`
-- `ASMPaymentsWidgetLaunchResult`
-- `ELMNAccessibleTextView`
-- `ELMNDecodedLottieAnimation`
-- `ELMNLottieAnimationView`
-- `ELMViewDataDeferralStateContainer`
-- `EXPSwitcherPromptDecision`
-- `GALUniversalConsentFlowController`
-- `GALUniversalConsentFlowParams`
-- `GALUniversalConsentViewController`
-- `GENParadeNativeViewControllerFactoryImpl`
-- `GFMGetFamilyCcStateRequest`
-- `GFMGetFamilyCcStateResponse`
-- `GIDLOGASOctarineBootstrappingReauth`
-- `GIKEXTAgenticPasswordSharingEvent`
-- `GIKEXTAgenticPasswordSharingEvent_AgenticPasswordSharingEventOutcome`
-- `GIKExperimentDebugState`
-- `GIKFeatureNames`
-- `GIKFeatureStatus`
-- `GIKOnDeviceExperimentRegistrationCount`
-- `GIKOnDeviceExperimentRegistrationLatency`
-- `GIKOnDeviceExperimentRegistrationWaitCount`
-- `GNPLiveActivityLoggingData`
-- `GRWAppInstallSignalInfo`
-- `GWA2ActionSheetLayoutObserverView`
-- `GWA2BidiFormattingCharacters`
-- `GWA2GridAutoPlacement`
-- `GWA2GridItemPlacement`
-- `GWA2ImageQualityData`
-- `GWA2MessageComposeViewControllerComposer`
-- `GWA2RainbowButton`
-- `GWA2RecaptchaData`
-- `GWA2ScrollingNodePropertiesAccessor`
-- `GWA2SnackbarMessage`
-- `GWA2SnackbarMessageView`
-- `GWA2UpdatePageClientCallbackData`
-- `GWAAttributedLabelSentenceElement`
-- `GWAChipCancelAccessibilityElement`
-- `GWACreditCardTextRecognizerResult`
-- `GWALegacyCardRecognizerAdapter`
+- `ASMDispatchInlineActionEventRequest`
+- `ASMDispatchInlineActionEventResponse`
+- `ASMInlineActionEventContextEntry`
+- `ASMStartInlineActionRequest`
+- `ASMStartInlineActionResponse`
+- `ELMCapabilitiesStoreImpl`
+- `ELMNEditableTextView`
+- `FOOTCAiCameraFlowParams`
+- `FOOTCFlowSpecificParams`
+- `GIKEXTInterruptHandlingFlowEvent`
+- `GIKEXTInterruptHandlingFlowEvent_EventOutcome`
+- `GNPDeliveryLatencyUtils`
+- `GNPNotificationDeliveryLatency`
+- `GSCHDRDecodeToken`
+- `GWA2LayoutDirectionObservingView`
+- `GWA2URLRedirectSecureManager`
+- `GWAMDCLayoutDirectionSentinelView`
+- `HAMAudioProcessorChain`
+- `HAMAudioProcessorRun`
+- `HAMGainAudioProcessor`
+- `LNSAPIPrefetchMetadata_VisualSuggestMetadata`
+- `LNSContextualInput`
+- `LNSMultiCaptureGalleryModeEnumFeatureFlag`
+- `MSCSharedCacheChangesHandlerToken`
+- `OGADSAccountOptionsAction`
+- `OGADSAction`
+- `OGADSActionPill`
+- `OGADSActionPillItem`
+- `OGADSActionPillList`
+- `OGADSActionPill_Labels`
+- `OGADSActionStack`
+- `OGADSActionStackList`
+- `OGADSButton`
+- `OGADSButtonSlot`
+- `OGADSButton_FilledStyle`
+- `OGADSButton_TextStyle`
+- `OGADSCallbackTriggerAction`
+- `OGADSCardTheme`
+- `OGADSCardsForLocation`
+- `OGADSCardsLayout`
 
