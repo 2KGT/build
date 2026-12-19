@@ -18740,12 +18740,18 @@ static void AutoACInstallShortsPiPHooks(void) {
                         NSString *name = NSStringFromSelector(method_getName(ms[mi])), *low = name.lowercaseString;
                         if ([name containsString:@":"]) continue;
                         if (!([low containsString:@"short"] || [low containsString:@"reel"])) continue;
-                        if (!([low containsString:@"pictureinpicture"] || [low containsString:@"pip"])) continue;
+                        if (![low containsString:@"pictureinpicture"]) continue;   // CHỈ cờ PiP thật; "pip" trần khớp nhầm pipeline/progress… (đã gây treo app)
+                        BOOL bad = NO;
+                        for (NSString *x in @[@"android", @"fix", @"logging", @"badge", @"autoadvance", @"resume", @"leak", @"pipeline", @"creation", @"effect"]) if ([low containsString:x]) { bad = YES; break; }
+                        if (bad) continue;
                         const char *t = method_getTypeEncoding(ms[mi]);
                         if (!t || strncmp(t, "B16", 3) != 0) continue;
                         if (AutoACHook(cn, name, NO, "B16", ^id(IMP original, SEL selector) {
                             return ^BOOL(id self_) {
-                                if ([kPrefs boolForKey:kNoShortsPiPKey]) { gPiPYTBlocked++; return NO; }   // công tắc bật: YouTube coi như Short không có PiP
+                                static BOOL cached; static CFTimeInterval at;   // hàm cấu hình được gọi cực dày: chỉ đọc cài đặt mỗi giây
+                                CFTimeInterval nowC = CACurrentMediaTime();
+                                if (nowC - at > 1.0) { at = nowC; cached = [kPrefs boolForKey:kNoShortsPiPKey]; }
+                                if (cached) return NO;   // công tắc bật: YouTube coi như Short không có PiP
                                 return original ? ((BOOL (*)(id, SEL))original)(self_, selector) : NO;
                             };
                         })) [hooked addObject:[NSString stringWithFormat:@"%@.%@", cn, name]];
