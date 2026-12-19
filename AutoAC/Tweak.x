@@ -24,7 +24,7 @@ static void AutoACDumpTree(UIView *root, UIView *rel, int depth, int maxDepth, N
 #import "BuildInfo.h"
 #endif
 #ifndef TWEAK_BUILD_VERSION
-#define TWEAK_BUILD_VERSION @"2.1.204"
+#define TWEAK_BUILD_VERSION @"2.1.205"
 #endif
 #ifndef TWEAK_UPSTREAM_COUNT
 #define TWEAK_UPSTREAM_COUNT 0
@@ -444,20 +444,24 @@ static unsigned long long AutoACDirectorySize(NSString *path) {
                                               options:0
                                          errorHandler:^BOOL(NSURL *url, NSError *error) { return YES; }];
     unsigned long long total = 0;
-    for (NSURL *url in enumerator) {
-        NSNumber *isFile = nil;
-        [url getResourceValue:&isFile forKey:NSURLIsRegularFileKey error:nil];
-        if (!isFile.boolValue) continue;
+    for (;;) {
+        @autoreleasepool {   // mỗi tệp một pool: bộ nhớ không phình khi thư mục có rất nhiều tệp
+            NSURL *url = [enumerator nextObject];
+            if (!url) break;
+            NSNumber *isFile = nil;
+            [url getResourceValue:&isFile forKey:NSURLIsRegularFileKey error:nil];
+            if (!isFile.boolValue) continue;
 
-        NSNumber *size = nil;
-        [url getResourceValue:&size forKey:NSURLTotalFileAllocatedSizeKey error:nil];
-        if (!size) [url getResourceValue:&size forKey:NSURLFileAllocatedSizeKey error:nil];
-        total += size.unsignedLongLongValue;
+            NSNumber *size = nil;
+            [url getResourceValue:&size forKey:NSURLTotalFileAllocatedSizeKey error:nil];
+            if (!size) [url getResourceValue:&size forKey:NSURLFileAllocatedSizeKey error:nil];
+            total += size.unsignedLongLongValue;
+        }
     }
     return total;
 }
 
-// Chỉ xoá tệp cache cũ (quá 24 giờ), bỏ qua mọi thứ liên quan đăng nhập và cơ sở dữ liệu đang dùng.
+// Chỉ xoá tệp cache cũ (tự động: quá 30 phút; bấm tay: quá 90 giây), bỏ qua mọi thứ liên quan đăng nhập và cơ sở dữ liệu đang dùng.
 // Xoá sạch cả Caches/tmp khi app đang chạy từng làm YouTube thoát và mất đăng nhập.
 // Thư mục tải xuống đang dùng (đang tải, đang ghép, đang mở bảng chia sẻ): tuyệt đối không dọn
 static NSString *gHeldDir = nil;
@@ -537,7 +541,7 @@ static unsigned long long AutoACRemoveContents(NSString *dir, NSTimeInterval min
 
 // Dọn Library/Caches và tmp của app. Không đụng Documents, Preferences, tải xuống.
 // Trả về số byte đã giải phóng.
-// Bấm tay: dọn mọi tệp cache không còn dùng (quá 90 giây); tự động: chỉ tệp quá 24 giờ
+// Bấm tay: dọn mọi tệp cache không còn dùng (quá 90 giây); tự động: chỉ tệp quá 30 phút
 static const NSTimeInterval kManualCleanAge = 90;
 static const NSTimeInterval kAutoCleanAge = 1800;   // tự động: tệp không đụng tới quá 30 phút
 
@@ -12990,12 +12994,17 @@ static void AutoACAutoCleanOnce(void) {
 static void AutoACCleanOnBackground(void) {
     if (![kPrefs boolForKey:kAutoClearCacheKey] || gBGCleaning || gCleaning) return;
     gBGCleaning = YES;
+    gCleaning = YES;   // khoá chung: lượt dọn tay không chạy song song với lượt dọn nền
     __block UIBackgroundTaskIdentifier task = UIBackgroundTaskInvalid;
-    void (^finish)(void) = ^{
+    __block BOOL finished = NO;
+    void (^finish)(void) = ^{   // luôn chạy trên luồng chính và chỉ một lần (hệ thống có thể gọi expirationHandler từ luồng khác, sau đó khối dọn gọi lần nữa)
+        if (finished) return;
+        finished = YES;
         gBGCleaning = NO;
+        gCleaning = NO;
         if (task != UIBackgroundTaskInvalid) { [UIApplication.sharedApplication endBackgroundTask:task]; task = UIBackgroundTaskInvalid; }
     };
-    task = [UIApplication.sharedApplication beginBackgroundTaskWithName:@"AutoACClean" expirationHandler:^{ finish(); }];
+    task = [UIApplication.sharedApplication beginBackgroundTaskWithName:@"AutoACClean" expirationHandler:^{ dispatch_async(dispatch_get_main_queue(), finish); }];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         AutoACClearCache(NO);
         dispatch_async(dispatch_get_main_queue(), finish);
@@ -13310,6 +13319,23 @@ static void AutoACNotePremiumIdent(NSString *ident) {
 
 // Trang xem video đang mở (trình phát chiếm gần hết bề ngang, không phải mini player): các bộ lọc danh sách bên dưới
 // chỉ dành cho trang chủ, nên ở trang xem phải để nguyên mọi phần tử (thanh Kênh / Thích / Tải xuống / Bình luận…)
+// Lớp view gốc của trình phát Short (YTReelWatchRootView, kể cả lớp con hoặc tên đổi nhẹ ở bản YouTube mới). Chỉ gọi trên luồng chính.
+static BOOL AutoACIsReelRootClass(Class c) {
+    static Class exact; static CFMutableDictionaryRef memo;
+    if (!c) return NO;
+    if (!exact) exact = NSClassFromString(@"YTReelWatchRootView");
+    if (c == exact) return YES;
+    if (!memo) memo = CFDictionaryCreateMutable(NULL, 0, NULL, NULL);
+    const void *hit = CFDictionaryGetValue(memo, (__bridge const void *)c);
+    if (hit) return hit == (const void *)2;
+    BOOL yes = NO;
+    for (Class k = c; k && !yes; k = class_getSuperclass(k)) {
+        const char *n = class_getName(k);
+        if (n && (strstr(n, "ReelWatchRoot") || strstr(n, "ShortsWatchRoot"))) yes = YES;
+    }
+    CFDictionarySetValue(memo, (__bridge const void *)c, yes ? (const void *)2 : (const void *)1);
+    return yes;
+}
 static BOOL gWatchPageOn = NO;
 static BOOL AutoACWatchPageOnScreen(void) {
     if (![NSThread isMainThread]) return gWatchPageOn;   // luồng nền không đọc view: dùng kết quả lần gần nhất
@@ -13318,9 +13344,7 @@ static BOOL AutoACWatchPageOnScreen(void) {
     UIView *v = [vc isKindOfClass:UIViewController.class] ? ((UIViewController *)vc).viewIfLoaded : nil;
     UIWindow *w = v.window;
     BOOL inShorts = NO;   // trình phát của Short cũng là gPlayerVC: không được tính là trang xem video (nếu tính thì bộ chặn PiP Short tự thả)
-    static Class reelRoot;
-    if (!reelRoot) reelRoot = NSClassFromString(@"YTReelWatchRootView");
-    for (UIView *p = v; p && reelRoot && !inShorts; p = p.superview) inShorts = [p isKindOfClass:reelRoot];
+    for (UIView *p = v; p && !inShorts; p = p.superview) inShorts = AutoACIsReelRootClass(p.class);
     if (w && !inShorts && !v.hidden && v.alpha > 0.05) {
         CGRect r = [v convertRect:v.bounds toView:w];
         on = CGRectGetWidth(r) > CGRectGetWidth(w.bounds) * 0.6 && CGRectGetHeight(r) > 120;
@@ -17489,13 +17513,10 @@ static void AutoACUpdateClock(UIView *bar) {
     pill.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.18].CGColor;
     static NSDateFormatter *fmt;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ fmt = [[NSDateFormatter alloc] init]; fmt.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"]; fmt.dateFormat = @"h:mm"; });   // 12 giờ, không giây; buổi (A/P) thêm riêng bên dưới
-    static NSDateFormatter *ampmFmt;
-    static dispatch_once_t onceAP;
-    dispatch_once(&onceAP, ^{ ampmFmt = [[NSDateFormatter alloc] init]; ampmFmt.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"]; ampmFmt.dateFormat = @"a"; });
-    NSString *(^shortTime)(NSDate *) = ^NSString *(NSDate *d) {   // "10:00 A" / "10:00 P": bỏ M, bỏ SA/CH
-        NSString *ap = [ampmFmt stringFromDate:d];
-        return [NSString stringWithFormat:@"%@:%@", [fmt stringFromDate:d], ap.length > 0 ? [[ap substringToIndex:1] uppercaseString] : @""];
+    dispatch_once(&once, ^{ fmt = [[NSDateFormatter alloc] init]; fmt.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"]; fmt.dateFormat = @"h:mm"; });   // 12 giờ, không giây, không hiện buổi (đã bỏ A/P)
+    NSString *(^shortTime)(NSDate *) = ^NSString *(NSDate *d) {   // "10:00": chỉ giờ:phút
+        fmt.timeZone = NSTimeZone.localTimeZone;   // formatter dùng lại nhiều lần: theo kịp khi người dùng đổi múi giờ
+        return [fmt stringFromDate:d];
     };
     id player = gPlayerVC;
     double dur = AutoACPlayerDouble(player, @[@"currentVideoTotalMediaTime", @"currentVideoTotalTime", @"currentVideoDuration", @"totalMediaTime"]);
@@ -18561,28 +18582,44 @@ static NSHashTable *gPiPControllers = nil;   // AVPictureInPictureController / A
 static const void *kAutoACPiPWasKey = &kAutoACPiPWasKey;
 static BOOL gAutoACResigning = NO;   // đang trong lúc app sắp rời màn hình (applicationState lúc này vẫn là Active)
 // Nhận diện Short bằng chính cây view (YTReelWatchRootView đang hiện), không phụ thuộc nhịp nút Short / tab dock vốn có thể trễ hoặc dừng khi app sắp ra nền
+// Dò theo controller đang hiện (nhẹ, không phụ thuộc độ sâu cây view): controller Short phủ quá nửa màn hình thì đang xem Short
+static BOOL AutoACReelVCVisible(UIViewController *vc, UIWindow *w, int depth) {
+    if (!vc || depth > 10) return NO;
+    if (vc.isViewLoaded) {
+        UIView *v = vc.view;
+        const char *n = object_getClassName(vc);
+        if (v.window == w && !v.hidden && v.alpha > 0.01 && n && (strstr(n, "ReelWatch") || strstr(n, "ShortsPlayer") || strstr(n, "ReelPlayer") || strstr(n, "ShortsWatch"))) {
+            CGRect r = CGRectIntersection([v convertRect:v.bounds toView:w], w.bounds);
+            if (!CGRectIsNull(r) && CGRectGetWidth(r) * CGRectGetHeight(r) > CGRectGetWidth(w.bounds) * CGRectGetHeight(w.bounds) * 0.5) return YES;
+        }
+    }
+    for (UIViewController *c in vc.childViewControllers) if (AutoACReelVCVisible(c, w, depth + 1)) return YES;
+    if (vc.presentedViewController && AutoACReelVCVisible(vc.presentedViewController, w, depth + 1)) return YES;
+    return NO;
+}
 static BOOL AutoACReelRootVisible(void) {
     static CFTimeInterval last; static BOOL cached;
     if (![NSThread isMainThread]) return cached;
     CFTimeInterval now = CACurrentMediaTime();
     if (now - last < 0.3) return cached;
     last = now; cached = NO;
-    static Class reelRoot;
-    if (!reelRoot) reelRoot = NSClassFromString(@"YTReelWatchRootView");
     UIWindow *w = AutoACKeyWindow();
     if (!w) return NO;
+    // Bản cũ chỉ duyệt 600 view / 12 tầng nên cây view sâu của YouTube thường không tới được YTReelWatchRootView → không nhận ra Short, PiP không bị chặn
+    const NSUInteger kMaxViews = 6000; const int kMaxDepth = 40;
     NSMutableArray<UIView *> *q = [NSMutableArray arrayWithObject:w], *next = [NSMutableArray array];
     NSUInteger visited = 0;
-    for (int depth = 0; depth < 12 && q.count && !cached; depth++) {
+    for (int depth = 0; depth < kMaxDepth && q.count && !cached; depth++) {
         for (UIView *v in q) {
-            if (visited++ > 600) break;
+            if (visited++ > kMaxViews) break;
             if (v.hidden || v.alpha < 0.01) continue;
-            if (v.class == reelRoot && v.window && CGRectGetWidth(v.bounds) > 100) { cached = YES; break; }
+            if (v.window && CGRectGetWidth(v.bounds) > 100 && AutoACIsReelRootClass(v.class)) { cached = YES; break; }
             [next addObject:v];
         }
         NSMutableArray *t = q; q = next; next = t; [next removeAllObjects];
-        if (visited > 600) break;
+        if (visited > kMaxViews) break;
     }
+    if (!cached) cached = AutoACReelVCVisible(w.rootViewController, w, 0);
     if (cached && AutoACWatchPageOnScreen()) cached = NO;   // video thường đang phủ lên Short
     return cached;
 }
@@ -18612,6 +18649,45 @@ static void AutoACTrackPiPController(id controller) {
     }
 }
 static NSUInteger AutoACPiPTrackedCount(void) { @synchronized (AutoACPiPLock()) { return gPiPControllers.allObjects.count; } }
+// Tên hàm có từ "pip" đứng riêng theo kiểu camelCase (shortsPipEnabled, enablePIPForShorts) nhưng KHÔNG khớp pipeline / pipe…
+static BOOL AutoACNameHasPipWord(NSString *name) {
+    NSUInteger n = name.length;
+    for (NSUInteger i = 0; i + 3 <= n; i++) {
+        unichar a = [name characterAtIndex:i], b = [name characterAtIndex:i + 1], c = [name characterAtIndex:i + 2];
+        if ((a | 0x20) != 'p' || (b | 0x20) != 'i' || (c | 0x20) != 'p') continue;
+        if (i > 0) { unichar pv = [name characterAtIndex:i - 1]; if (isalpha(pv) && !(a >= 'A' && a <= 'Z')) continue; }   // giữa một từ thường (vd "equip…") thì bỏ
+        if (i + 3 < n) { unichar nx = [name characterAtIndex:i + 3]; if (nx >= 'a' && nx <= 'z') continue; }   // "pipe", "pipeline"
+        return YES;
+    }
+    return NO;
+}
+// Tên các lớp nằm trong chính app YouTube (executable + Frameworks) thoả điều kiện `match`
+static NSArray<NSString *> *AutoACAppClassNames(BOOL (^match)(const char *name)) {
+    NSMutableArray<NSString *> *out = [NSMutableArray array];
+    const char *mainPath = (NSBundle.mainBundle.bundlePath ?: @"").UTF8String;
+    if (!mainPath || !mainPath[0]) return out;
+    unsigned int imgCount = 0;
+    const char **imgs = objc_copyImageNames(&imgCount);
+    for (unsigned int i = 0; i < imgCount; i++) {
+        if (!imgs[i] || strstr(imgs[i], mainPath) == NULL) continue;
+        unsigned int cc = 0;
+        const char **names = objc_copyClassNamesForImage(imgs[i], &cc);
+        for (unsigned int j = 0; j < cc; j++) if (match(names[j])) [out addObject:[NSString stringWithUTF8String:names[j]]];
+        if (names) free(names);
+    }
+    if (imgs) free(imgs);
+    return out;
+}
+// Tắt mọi PiP đang chạy (trừ PiP do nút AutoAC bật)
+static void AutoACStopActivePiPControllers(void) {
+    NSArray *all; @synchronized (AutoACPiPLock()) { all = gPiPControllers.allObjects; }
+    id own = [AutoACPiP shared].controller;
+    for (id c in all) {
+        if (c == own) continue;
+        if ([c respondsToSelector:@selector(isPictureInPictureActive)] && ((BOOL (*)(id, SEL))objc_msgSend)(c, @selector(isPictureInPictureActive)) && [c respondsToSelector:@selector(stopPictureInPicture)])
+            ((void (*)(id, SEL))objc_msgSend)(c, @selector(stopPictureInPicture));
+    }
+}
 // Tắt cờ tự PiP ở mọi bộ điều khiển đã biết (nhớ giá trị cũ), hoặc trả lại giá trị cũ khi không còn chặn
 static void AutoACSyncShortsPiPFlags(void) {
     static SEL autoSel, setSel;
@@ -18687,7 +18763,13 @@ static void AutoACInstallShortsPiPHooks(void) {
     // Chỉ gắn các hàm KHÔNG tham số, trả về void (kiểu "v16") có tên chứa invoke/start/enter + PictureInPicture / PIP; hàm trả BOOL dạng canInvoke… trả NO khi đang chặn.
     {
         NSMutableArray<NSString *> *hooked = [NSMutableArray array];
-        for (NSString *cn in @[@"YTPlayerPIPController", @"MLPIPController", @"YTPIPController", @"YTBackgroundPiPController", @"YTPlayerViewController"]) {
+        NSMutableOrderedSet<NSString *> *pipClasses = [NSMutableOrderedSet orderedSetWithArray:@[@"YTPlayerPIPController", @"MLPIPController", @"YTPIPController", @"YTBackgroundPiPController", @"YTPlayerViewController"]];
+        // Bản YouTube mới đổi tên / tách lớp PiP: quét thêm mọi lớp trong app có "PIP" hoặc "PictureInPicture" trong tên (chỉ lớp điều khiển, bỏ view / nút)
+        [pipClasses addObjectsFromArray:AutoACAppClassNames(^BOOL(const char *nm) {
+            if (!(strcasestr(nm, "pictureinpicture") || strcasestr(nm, "PIP"))) return NO;
+            return !(strcasestr(nm, "pipeline") || strcasestr(nm, "button") || strcasestr(nm, "view") || strcasestr(nm, "cell") || strcasestr(nm, "node") || strcasestr(nm, "test"));
+        })];
+        for (NSString *cn in pipClasses) {
             Class cls = NSClassFromString(cn);
             if (!cls) continue;
             unsigned int n = 0;
@@ -18696,14 +18778,16 @@ static void AutoACInstallShortsPiPHooks(void) {
                 NSString *name = NSStringFromSelector(method_getName(ms[i]));
                 NSString *low = name.lowercaseString;
                 if ([name containsString:@":"]) continue;
-                BOOL pipy = [low containsString:@"pictureinpicture"] || [low containsString:@"pip"];
+                BOOL pipy = [low containsString:@"pictureinpicture"] || AutoACNameHasPipWord(name);   // "pip" trần khớp nhầm pipeline…: chỉ nhận từ "pip" đứng riêng
                 if (!pipy) continue;
                 const char *t = method_getTypeEncoding(ms[i]);
                 if (!t) continue;
                 BOOL isVoid = strncmp(t, "v16", 3) == 0;
                 BOOL isBool = strncmp(t, "B16", 3) == 0;
-                BOOL startish = [low hasPrefix:@"maybeinvoke"] || [low hasPrefix:@"invoke"] || [low hasPrefix:@"maybestart"] || [low hasPrefix:@"autostart"] || [low hasPrefix:@"startpictureinpicture"] || [low hasPrefix:@"enterpictureinpicture"] || [low hasPrefix:@"maybeenter"];
-                BOOL askish = [low hasPrefix:@"canautostart"] || [low hasPrefix:@"shouldautostart"] || [low hasPrefix:@"shouldstartpip"] || [low hasPrefix:@"shouldinvoke"] || [low hasPrefix:@"caninvoke"];
+                BOOL startish = [low hasPrefix:@"maybeinvoke"] || [low hasPrefix:@"invoke"] || [low hasPrefix:@"maybestart"] || [low hasPrefix:@"autostart"] || [low hasPrefix:@"startpictureinpicture"] || [low hasPrefix:@"enterpictureinpicture"] || [low hasPrefix:@"maybeenter"]
+                                  || [low hasPrefix:@"begin"] || [low hasPrefix:@"trigger"] || [low hasPrefix:@"maybetrigger"] || [low hasPrefix:@"maybebegin"] || [low hasPrefix:@"startautomatic"] || [low hasPrefix:@"startpip"] || [low hasPrefix:@"enterpip"];
+                BOOL askish = [low hasPrefix:@"canautostart"] || [low hasPrefix:@"shouldautostart"] || [low hasPrefix:@"shouldstartpip"] || [low hasPrefix:@"shouldinvoke"] || [low hasPrefix:@"caninvoke"]
+                                 || [low hasPrefix:@"canenable"] || [low hasPrefix:@"shouldenable"] || [low hasPrefix:@"shouldallow"] || [low hasPrefix:@"canallow"] || [low hasPrefix:@"canstart"] || [low hasPrefix:@"shouldstart"] || [low hasPrefix:@"cantrigger"] || [low hasPrefix:@"shouldtrigger"] || [low hasPrefix:@"shouldbegin"] || [low hasPrefix:@"canbegin"];
                 if (isVoid && startish) {
                     if (AutoACHook(cn, name, NO, "v16", ^id(IMP original, SEL selector) {
                         return ^void(id self_) {
@@ -18743,7 +18827,7 @@ static void AutoACInstallShortsPiPHooks(void) {
                         NSString *name = NSStringFromSelector(method_getName(ms[mi])), *low = name.lowercaseString;
                         if ([name containsString:@":"]) continue;
                         if (!([low containsString:@"short"] || [low containsString:@"reel"])) continue;
-                        if (![low containsString:@"pictureinpicture"]) continue;   // CHỈ cờ PiP thật; "pip" trần khớp nhầm pipeline/progress… (đã gây treo app)
+                        if (![low containsString:@"pictureinpicture"] && !AutoACNameHasPipWord(name)) continue;   // CHỈ cờ PiP thật (cả "…Pip…" đứng riêng); "pip" trần khớp nhầm pipeline/progress… (đã gây treo app)
                         BOOL bad = NO;
                         for (NSString *x in @[@"android", @"fix", @"logging", @"badge", @"autoadvance", @"resume", @"leak", @"pipeline", @"creation", @"effect"]) if ([low containsString:x]) { bad = YES; break; }
                         if (bad) continue;
@@ -18769,8 +18853,9 @@ static void AutoACInstallShortsPiPHooks(void) {
     }
     // Nhịp giữ cờ: ngay khi Short hiện là tắt, rời Short là trả lại. Khi không ở Short và không có gì cần trả lại thì không làm gì (rất nhẹ).
     dispatch_async(dispatch_get_main_queue(), ^{
-        NSTimer *pipTimer = [NSTimer scheduledTimerWithTimeInterval:0.4 repeats:YES block:^(NSTimer *t) { AutoACSyncShortsPiPFlags(); }];
+        NSTimer *pipTimer = [NSTimer timerWithTimeInterval:0.4 repeats:YES block:^(NSTimer *t) { AutoACSyncShortsPiPFlags(); }];
         pipTimer.tolerance = 0.2;   // gộp nhịp, đỡ đánh thức CPU
+        [[NSRunLoop mainRunLoop] addTimer:pipTimer forMode:NSRunLoopCommonModes];   // chế độ chung: vẫn chạy khi đang vuốt cuộn Short (bản cũ dừng lúc đang chạm màn hình)
     });
     // Chốt thêm ở các mốc rời app (nếu nhịp chưa kịp chạy)
     for (NSNotificationName name in @[UIApplicationWillResignActiveNotification, UIApplicationDidEnterBackgroundNotification]) {
@@ -18779,8 +18864,15 @@ static void AutoACInstallShortsPiPHooks(void) {
             if ([n.name isEqualToString:UIApplicationWillResignActiveNotification] && [kPrefs boolForKey:kNoShortsPiPKey] && AutoACShortsPiPBlockedNow()) gPiPResignLatch = YES;   // chốt trạng thái "đang ở Short" cho cả thời gian ở nền
             AutoACSyncShortsPiPFlags();
             if (!AutoACShortsPiPBlocked()) return;
-            NSArray *all; @synchronized (AutoACPiPLock()) { all = gPiPControllers.allObjects; }
-            for (id c in all) if ([c respondsToSelector:@selector(isPictureInPictureActive)] && ((BOOL (*)(id, SEL))objc_msgSend)(c, @selector(isPictureInPictureActive)) && [c respondsToSelector:@selector(stopPictureInPicture)]) ((void (*)(id, SEL))objc_msgSend)(c, @selector(stopPictureInPicture));   // lỡ đã bật thì tắt ngay
+            AutoACStopActivePiPControllers();   // lỡ đã bật thì tắt ngay
+            if ([n.name isEqualToString:UIApplicationDidEnterBackgroundNotification]) {
+                // PiP có thể bật trễ sau khi app đã ra nền: kiểm tra lại vài lần trong vài giây đầu
+                for (NSNumber *d in @[@0.05, @0.3, @0.8, @1.5, @3.0]) {
+                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(d.doubleValue * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                        if (gPiPResignLatch && [kPrefs boolForKey:kNoShortsPiPKey]) { AutoACSyncShortsPiPFlags(); AutoACStopActivePiPControllers(); }
+                    });
+                }
+            }
         }];
     }
     [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidBecomeActiveNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) { gAutoACResigning = NO; gPiPResignLatch = NO; AutoACSyncShortsPiPFlags(); }];
