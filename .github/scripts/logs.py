@@ -1,4 +1,4 @@
-# version: 2.3.0 | 2026-12-25 | thanh Giãn cách: icon giãn cách ở góc trái, nút − và + hai bên thanh trượt (chạm để tăng/giảm từng nấc) | trước đó 2.2.0 | 2026-12-25 | tree.html: tab Đồ thị/Cây, Vừa khung, Thu gọn thành icon; tiêu đề CẤU TRÚC HỆ THỐNG in hoa | trước đó 2.1.0 | 2026-12-25 | thanh Giãn cách thành khung trượt viên thuốc vừa khít chỗ trống còn lại (bỏ chữ, chỉ còn ký hiệu gần/xa hai đầu, phần đã kéo tô màu) | trước đó 2.0.0 | 2026-12-17 | giao diện tree.html thiết kế lại (header thẻ, tab phân đoạn, nút đều, chip chú thích, thẻ thông tin khi chạm, bán kính nút theo nhãn); info.md gọn | trước đó 1.9.1 | 2026-12-17 | thanh Giãn cách xuống dưới hàng nút (ẩn ở tab Cây); tab Cây: Vừa khung → Mở hết; info.md: cây tóm gọn 1 khối (2 cấp) giống tab Cây | trước đó 1.9.0 | 2026-12-17 | đồ thị: thanh Giãn cách + tự co dãn theo số nút + chống chồng nút + nút Vừa khung + nhãn số lượng/loại tệp; info.md & tab Cây: chỉ thư mục kèm số lượng + loại tệp (SHOW_FILE_NAMES=False), gọn hơn | trước đó 1.8.0 | 2026-12-17 | tree.html có 2 chế độ (Đồ thị + Cây thẳng ├── └── chạm mở/đóng, dùng chung trạng thái mở); tệp chính hiện tên, tệp phụ (thư mục >15 tệp, ảnh/.deb/.ipa/.json) chỉ hiện số lượng, áp dụng cả info.md | trước đó 1.7.1 | 2026-12-17 | info.md: 2 cấp đầu gập/mở, bên trong vẽ lại đường kẻ ├── │ └── nối thư mục với tệp | trước đó 1.7.0 | 2026-12-17 | info.md: cây chữ gập/mở bằng <details> lồng nhau, thư mục >20 tệp chỉ liệt kê 20 tên + số lượng (info.md 10MB → vài trăm KB) | trước đó 1.6.1 | 2026-12-17 | info.md trỏ link GitHub Pages tuyệt đối tới tree.html (link tương đối mở ra mã nguồn trên github.com) | trước đó 1.6.0 | 2026-12-17 | tree.html mở dần: chỉ Root + thư mục chính, chạm thư mục để mở nhánh con (tệp là cuối cùng), chạm Root để thu gọn | trước đó 1.5.1 | 2026-12-17 | nhận LOGS_AUTHOR/LOGS_COMMIT_MSG (cho Logs.yaml) | trước đó 1.5.0 | 2026-12-16 | docs/tree.html: đồ thị tương tác (kéo nút, kéo nền, zoom 2 ngón, chạm nút làm nổi nhánh), bỏ tree.svg tĩnh | trước đó 1.3.0 | icon 🌲/🌿/🍃 | 1.2.0 | bỏ docs/.tree_snapshot.json (mốc so sánh lấy từ git HEAD); GIỮ tổng kết theo năm. Bản dùng chung cho repo build + repo kho
+# version: 2.4.0 | 2026-12-25 | tab Đồ thị/Cây dùng emoji 🌲/📚; thêm nút thả toàn bộ cây (⌄⌄) cạnh thanh trượt; thanh Giãn cách chỉ còn khung trượt (bỏ icon, −, +); Vừa khung chỉ hiện ở tab Đồ thị | trước đó 2.3.0 | 2026-12-25 | thanh Giãn cách: icon giãn cách ở góc trái, nút − và + hai bên thanh trượt (chạm để tăng/giảm từng nấc) | trước đó 2.2.0 | 2026-12-25 | tree.html: tab Đồ thị/Cây, Vừa khung, Thu gọn thành icon; tiêu đề CẤU TRÚC HỆ THỐNG in hoa | trước đó 2.1.0 | 2026-12-25 | thanh Giãn cách thành khung trượt viên thuốc vừa khít chỗ trống còn lại (bỏ chữ, chỉ còn ký hiệu gần/xa hai đầu, phần đã kéo tô màu) | trước đó 2.0.0 | 2026-12-17 | giao diện tree.html thiết kế lại (header thẻ, tab phân đoạn, nút đều, chip chú thích, thẻ thông tin khi chạm, bán kính nút theo nhãn); info.md gọn | trước đó 1.9.1 | 2026-12-17 | thanh Giãn cách xuống dưới hàng nút (ẩn ở tab Cây); tab Cây: Vừa khung → Mở hết; info.md: cây tóm gọn 1 khối (2 cấp) giống tab Cây | trước đó 1.9.0 | 2026-12-17 | đồ thị: thanh Giãn cách + tự co dãn theo số nút + chống chồng nút + nút Vừa khung + nhãn số lượng/loại tệp; info.md & tab Cây: chỉ thư mục kèm số lượng + loại tệp (SHOW_FILE_NAMES=False), gọn hơn | trước đó 1.8.0 | 2026-12-17 | tree.html có 2 chế độ (Đồ thị + Cây thẳng ├── └── chạm mở/đóng, dùng chung trạng thái mở); tệp chính hiện tên, tệp phụ (thư mục >15 tệp, ảnh/.deb/.ipa/.json) chỉ hiện số lượng, áp dụng cả info.md | trước đó 1.7.1 | 2026-12-17 | info.md: 2 cấp đầu gập/mở, bên trong vẽ lại đường kẻ ├── │ └── nối thư mục với tệp | trước đó 1.7.0 | 2026-12-17 | info.md: cây chữ gập/mở bằng <details> lồng nhau, thư mục >20 tệp chỉ liệt kê 20 tên + số lượng (info.md 10MB → vài trăm KB) | trước đó 1.6.1 | 2026-12-17 | info.md trỏ link GitHub Pages tuyệt đối tới tree.html (link tương đối mở ra mã nguồn trên github.com) | trước đó 1.6.0 | 2026-12-17 | tree.html mở dần: chỉ Root + thư mục chính, chạm thư mục để mở nhánh con (tệp là cuối cùng), chạm Root để thu gọn | trước đó 1.5.1 | 2026-12-17 | nhận LOGS_AUTHOR/LOGS_COMMIT_MSG (cho Logs.yaml) | trước đó 1.5.0 | 2026-12-16 | docs/tree.html: đồ thị tương tác (kéo nút, kéo nền, zoom 2 ngón, chạm nút làm nổi nhánh), bỏ tree.svg tĩnh | trước đó 1.3.0 | icon 🌲/🌿/🍃 | 1.2.0 | bỏ docs/.tree_snapshot.json (mốc so sánh lấy từ git HEAD); GIỮ tổng kết theo năm. Bản dùng chung cho repo build + repo kho
 # .github/scripts/logs.py
 import os
 import re
@@ -733,12 +733,9 @@ button:active{background:var(--bd)}
 .seg button{width:42px;padding:0;display:flex;align-items:center;justify-content:center}
 button.ic{width:42px;padding:0;display:flex;align-items:center;justify-content:center}
 button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.seg button svg circle{fill:currentColor;stroke:none}
+.seg button{font-size:18px;line-height:1}
 .acts{display:flex;gap:8px;flex:none}
 #spw{flex:1;min-width:0;height:34px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--sf2);border:1px solid var(--bd);border-radius:10px;color:var(--mu)}
-#spw svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#spw .st{flex:none;width:26px;height:26px;padding:0;border:0;background:transparent;border-radius:50%;color:var(--tx);font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center}
-#spw .st:active{background:var(--bd)}
 #sp{flex:1;min-width:0;height:22px;margin:0;background:transparent;-webkit-appearance:none;appearance:none;--p:30%}
 #sp::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--ac) var(--p),var(--bd) var(--p))}
 #sp::-moz-range-track{height:4px;border-radius:2px;background:var(--bd)}#sp::-moz-range-progress{height:4px;border-radius:2px;background:var(--ac)}
@@ -762,9 +759,9 @@ button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;s
 <div id="tree"></div>
 <div id="bar">
  <div class="r1"><div class="ttl"><b>CẤU TRÚC HỆ THỐNG</b><span>__SUB__</span></div>
-  <div class="seg"><button id="tg" class="on" title="Đồ thị" aria-label="Đồ thị"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.4"/><circle cx="5" cy="19" r="2.4"/><circle cx="19" cy="19" r="2.4"/><path d="M12 7.4v4.2M12 11.6 6 17M12 11.6 18 17"/></svg></button><button id="tt" title="Cây" aria-label="Cây"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M8 12h12M12 19h8M4 5v7h4M8 12v7h4"/></svg></button></div></div>
- <div class="r2"><div class="acts"><button id="fit" class="ic" title="Vừa khung" aria-label="Vừa khung"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button id="re" class="ic" title="Thu gọn" aria-label="Thu gọn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button></div>
-  <div id="spw" title="Giãn cách"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><button class="st" id="spm" aria-label="Giảm giãn cách">−</button><input id="sp" type="range" min="50" max="260" value="100" aria-label="Giãn cách"><button class="st" id="spp" aria-label="Tăng giãn cách">+</button></div></div>
+  <div class="seg"><button id="tg" class="on" title="Đồ thị" aria-label="Đồ thị">🌲</button><button id="tt" title="Cây" aria-label="Cây">📚</button></div></div>
+ <div class="r2"><div class="acts"><button id="fit" class="ic" title="Vừa khung" aria-label="Vừa khung"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button id="re" class="ic" title="Thu gọn" aria-label="Thu gọn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button><button id="all" class="ic" title="Thả toàn bộ cây" aria-label="Thả toàn bộ cây"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l5 5 5-5M7 13l5 5 5-5"/></svg></button></div>
+  <div id="spw" title="Giãn cách"><input id="sp" type="range" min="50" max="260" value="100" aria-label="Giãn cách"></div></div>
  <div id="leg">__LEGEND__</div>
 </div>
 <div id="hint">Chạm thư mục để mở/đóng · Root để thu gọn · __TIME__</div>
@@ -843,7 +840,6 @@ function pick(n){
  else h='<div class="p">'+n.path+'</div><div class="m">'+n.total+' tệp trong nhánh · '+n.nd+' thư mục con · '+n.nf+' tệp trực tiếp</div>'+(n.ex&&n.ex.length?'<div class="c">'+n.ex.map(e=>chip(e[0]+" "+e[1])).join("")+'</div>':"");
  ib.innerHTML=h;info.style.display="block";hint.style.visibility="hidden"}
 document.getElementById("ix").onclick=()=>pick(null);
-const ICFIT='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',ICALL='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l5 5 5-5M7 13l5 5 5-5"/></svg>';
 const treeEl=document.getElementById("tree"),bg=document.getElementById("tg"),bt=document.getElementById("tt"),bf=document.getElementById("fit"),spw=document.getElementById("spw");
 function renderTree(){
  const st=treeEl.scrollTop;treeEl.textContent="";
@@ -859,15 +855,15 @@ function renderTree(){
    else row(prefix+conn,"🍃 "+it.f,"",null,"f")})}
  row("","🌲 Root/",nodes[0].ft||"",0,"d");walk(nodes[0],"");treeEl.scrollTop=st}
 treeEl.addEventListener("click",e=>{const r=e.target.closest("[data-i]");if(!r)return;const n=nodes[+r.dataset.i];toggle(n);renderTree();pick(n)});
-bf.onclick=()=>{if(mode==="graph")fitView(false);else{open=new Set(nodes.filter(n=>n.k==="dir").map(n=>n.id));relayout();renderTree()}};
+bf.onclick=()=>fitView(false);
+document.getElementById("all").onclick=()=>{open=new Set(nodes.filter(n=>n.k==="dir").map(n=>n.id));relayout();if(mode==="tree")renderTree();else{alpha=1;clearTimeout(fitT);fitT=setTimeout(()=>fitView(true),900)}};
 const spEl=document.getElementById("sp"),spFill=()=>spEl.style.setProperty("--p",(spEl.value-spEl.min)/(spEl.max-spEl.min)*100+"%");spFill();
-const spStep=d=>{spEl.value=Math.max(+spEl.min,Math.min(+spEl.max,+spEl.value+d));spEl.dispatchEvent(new Event("input"))};document.getElementById("spm").onclick=()=>spStep(-20);document.getElementById("spp").onclick=()=>spStep(20);
 document.getElementById("sp").oninput=e=>{spFill();sp=e.target.value/100;alpha=1;clearTimeout(fitT);fitT=setTimeout(()=>fitView(true),900)};
 document.getElementById("re").onclick=()=>{open=new Set([0]);nodes.forEach(n=>{n.x=n.y=0});relayout();pick(null);
  if(mode==="tree"){renderTree();treeEl.scrollTop=0}else{tx=W/2;ty=H/2+50;k=Math.min(1,W/520);view()}};
 function setMode(m){mode=m;svg.style.display=m==="graph"?"block":"none";treeEl.style.display=m==="tree"?"block":"none";
  bg.classList.toggle("on",m==="graph");bt.classList.toggle("on",m==="tree");pick(null);
- bf.innerHTML=m==="graph"?ICFIT:ICALL;bf.title=bf.ariaLabel=m==="graph"?"Vừa khung":"Mở hết";spw.style.display=m==="graph"?"":"none";setHH();
+ bf.style.display=m==="graph"?"":"none";spw.style.display=m==="graph"?"":"none";setHH();
  hint.style.display=m==="graph"?"":"none";
  if(m==="tree")renderTree()}
 bg.onclick=()=>setMode("graph");bt.onclick=()=>setMode("tree");
