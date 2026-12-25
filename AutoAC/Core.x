@@ -483,6 +483,7 @@ UIViewController *AutoACTopViewController(void) {
 NSInteger gSheetSelected = -1;   // dòng đang chọn: tô màu chữ thay cho dấu ✓
 // Nhấn giữ một dòng của bảng: đặt trước khi gọi AutoACPresentSheet (dùng một lần). Chạm thường vẫn gọi `pick`
 NSIndexSet *gSheetHoldRows = nil;
+BOOL gSheetBoxMessage = NO;   // thông điệp của bảng kế tiếp nằm trong khung (bản dịch), dùng một lần
 NSArray<NSString *> *gSheetIcons = nil;   // tên SF Symbol cho từng dòng của bảng kế tiếp (dùng một lần)
 void (^gSheetHoldHandler)(NSInteger index) = nil;
 @implementation AutoACHoldTarget
@@ -501,6 +502,7 @@ void AutoACPresentSheet(NSString *title, NSString *message, NSArray<NSString *> 
     NSIndexSet *holdRows = gSheetHoldRows; void (^holdHandler)(NSInteger) = gSheetHoldHandler;
     gSheetHoldRows = nil; gSheetHoldHandler = nil;
     NSArray<NSString *> *rowIcons = gSheetIcons; gSheetIcons = nil;
+    BOOL boxMessage = gSheetBoxMessage; gSheetBoxMessage = NO;
 
     UIButton *backdrop = [UIButton buttonWithType:UIButtonTypeCustom];
     backdrop.frame = window.bounds;
@@ -533,17 +535,44 @@ void AutoACPresentSheet(NSString *title, NSString *message, NSArray<NSString *> 
     stack.spacing = 6;
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     if (title.length) {
-        UILabel *t = AutoACLabel(title, 15, UIFontWeightSemibold, UIColor.labelColor);
+        UILabel *t = AutoACLabel([title uppercaseStringWithLocale:NSLocale.currentLocale], 14, UIFontWeightBold, UIColor.systemBlueColor);
         t.textAlignment = NSTextAlignmentCenter;
         [stack addArrangedSubview:t];
         [stack setCustomSpacing:message.length ? 2 : 8 afterView:t];
     }
     if (message.length) {
-        UILabel *m = AutoACLabel(message, 12, UIFontWeightRegular, UIColor.secondaryLabelColor);
-        m.textAlignment = NSTextAlignmentCenter;
+        UILabel *m = AutoACLabel(message, boxMessage ? 15 : 12, UIFontWeightRegular, boxMessage ? UIColor.labelColor : UIColor.secondaryLabelColor);
+        m.textAlignment = boxMessage ? NSTextAlignmentNatural : NSTextAlignmentCenter;
         m.numberOfLines = 0;
-        [stack addArrangedSubview:m];
-        [stack setCustomSpacing:8 afterView:m];
+        if (boxMessage) {   // bản dịch nằm trong khung bo góc, cuộn được khi dài
+            UIView *frameView = [[UIView alloc] init];
+            frameView.backgroundColor = [UIColor.labelColor colorWithAlphaComponent:0.06];
+            frameView.layer.cornerRadius = 14; frameView.layer.cornerCurve = kCACornerCurveContinuous;
+            frameView.layer.borderWidth = 1; frameView.layer.borderColor = [UIColor.systemBlueColor colorWithAlphaComponent:0.45].CGColor;
+            UIScrollView *inner = [[UIScrollView alloc] init];
+            inner.translatesAutoresizingMaskIntoConstraints = NO;
+            m.translatesAutoresizingMaskIntoConstraints = NO;
+            [inner addSubview:m];
+            [frameView addSubview:inner];
+            NSLayoutConstraint *natural = [inner.heightAnchor constraintEqualToAnchor:m.heightAnchor constant:24];
+            natural.priority = UILayoutPriorityDefaultHigh;
+            [NSLayoutConstraint activateConstraints:@[
+                [inner.topAnchor constraintEqualToAnchor:frameView.topAnchor],
+                [inner.bottomAnchor constraintEqualToAnchor:frameView.bottomAnchor],
+                [inner.leadingAnchor constraintEqualToAnchor:frameView.leadingAnchor],
+                [inner.trailingAnchor constraintEqualToAnchor:frameView.trailingAnchor],
+                [inner.heightAnchor constraintLessThanOrEqualToConstant:300], natural,
+                [m.topAnchor constraintEqualToAnchor:inner.contentLayoutGuide.topAnchor constant:12],
+                [m.bottomAnchor constraintEqualToAnchor:inner.contentLayoutGuide.bottomAnchor constant:-12],
+                [m.leadingAnchor constraintEqualToAnchor:inner.contentLayoutGuide.leadingAnchor constant:14],
+                [m.trailingAnchor constraintEqualToAnchor:inner.contentLayoutGuide.trailingAnchor constant:-14],
+                [m.widthAnchor constraintEqualToAnchor:inner.frameLayoutGuide.widthAnchor constant:-28]]];
+            [stack addArrangedSubview:frameView];
+            [stack setCustomSpacing:10 afterView:frameView];
+        } else {
+            [stack addArrangedSubview:m];
+            [stack setCustomSpacing:8 afterView:m];
+        }
     }
     UIButton *(^addRow)(NSString *, UIColor *, UIFontWeight, void (^)(void)) = ^UIButton *(NSString *name, UIColor *color, UIFontWeight weight, void (^tap)(void)) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -587,7 +616,7 @@ void AutoACPresentSheet(NSString *title, NSString *message, NSArray<NSString *> 
             objc_setAssociatedObject(rowButton, &kAutoACHoldTargetKey, target, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
     }];
-    addRow(AutoACT(@"Huỷ"), UIColor.systemBlueColor, UIFontWeightSemibold, ^{ close(nil); });
+    addRow(AutoACT(@"Huỷ"), UIColor.systemRedColor, UIFontWeightSemibold, ^{ close(nil); });
 
     UIScrollView *scroll = [[UIScrollView alloc] init];
     scroll.translatesAutoresizingMaskIntoConstraints = NO;

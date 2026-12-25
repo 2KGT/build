@@ -109,6 +109,20 @@ static NSDictionary *AutoACBestAudio(NSDictionary *streaming) {
     return best;
 }
 
+// Mọi luồng âm thanh M4A, cao → thấp (bit rate, rồi tần số lấy mẫu)
+static NSArray<NSDictionary *> *AutoACAudioChoices(NSDictionary *streaming) {
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSDictionary *f in streaming[@"adaptiveFormats"]) {
+        if (![f[@"mimeType"] hasPrefix:@"audio/mp4"] || ![f[@"url"] isKindOfClass:NSString.class]) continue;
+        [out addObject:f];
+    }
+    [out sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
+        long long x = [a[@"bitrate"] longLongValue], y = [b[@"bitrate"] longLongValue];
+        if (x != y) return x < y ? NSOrderedDescending : NSOrderedAscending;
+        return [b[@"audioSampleRate"] longLongValue] > [a[@"audioSampleRate"] longLongValue] ? NSOrderedDescending : NSOrderedAscending;
+    }];
+    return out;
+}
 static BOOL AutoACDownloadURL(NSURL *source, int64_t total, NSURL *dest, void (^progress)(int64_t bytes)) {
     NSFileManager *fm = NSFileManager.defaultManager;
     // Tải tiếp: tệp dở từ lần trước (thoát / đóng app / mất mạng) được giữ nguyên và nối tiếp từ đúng vị trí đã tải
@@ -506,7 +520,27 @@ static void AutoACBeginDownloadID(NSString *videoID, BOOL audioOnly) {
             AutoACDownloadFinished(nil, reason.length ? reason : AutoACT(@"Video này không hỗ trợ tải"));
             return;
         }
-        if (audioOnly) { AutoACRunDownload(nil, audio, title); return; }
+        if (audioOnly) {
+            NSArray<NSDictionary *> *choices = AutoACAudioChoices(streaming);
+            if (choices.count < 2 || ![kPrefs boolForKey:kAskQualityKey] || AutoACBatchHas(videoID)) { AutoACRunDownload(nil, audio, title); return; }
+            NSMutableArray<NSString *> *names = [NSMutableArray array];
+            [choices enumerateObjectsUsingBlock:^(NSDictionary *f, NSUInteger k, BOOL *stop) {
+                double mb = [f[@"contentLength"] longLongValue] / 1048576.0;
+                double khz = [f[@"audioSampleRate"] doubleValue] / 1000.0;
+                NSString *tag = [f[@"audioQuality"] isKindOfClass:NSString.class] ? [[(NSString *)f[@"audioQuality"] stringByReplacingOccurrencesOfString:@"AUDIO_QUALITY_" withString:@""] capitalizedString] : @"";
+                [names addObject:[NSString stringWithFormat:@"M4A · %ld kbps · %.1f kHz%@ · %.1f MB%@", (long)([f[@"bitrate"] longLongValue] / 1000), khz,
+                                  tag.length ? [@" · " stringByAppendingString:tag] : @"", mb, k == 0 ? [@" · " stringByAppendingString:AutoACT(@"Tốt nhất")] : @""]];
+            }];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                gDownloading = NO;
+                AutoACShowHub(@"checkmark", UIColor.systemBlueColor, AutoACT(@"Chọn chất lượng"), @"", 1.0);
+                AutoACPresentSheet(AutoACT(@"Chọn chất lượng âm thanh"), title, names, ^(NSInteger i) {
+                    gDownloading = YES;
+                    AutoACRunDownload(nil, choices[i], title);
+                });
+            });
+            return;
+        }
 
         dispatch_async(dispatch_get_main_queue(), ^{
             if (![kPrefs boolForKey:kAskQualityKey] || AutoACBatchHas(videoID)) {   // đợt danh sách phát: luôn lấy chất lượng cao nhất, không hỏi từng video
@@ -520,7 +554,6 @@ static void AutoACBeginDownloadID(NSString *videoID, BOOL audioOnly) {
             }
             gDownloading = NO;
             AutoACShowHub(@"checkmark", UIColor.systemBlueColor, AutoACT(@"Chọn chất lượng"), @"", 1.0);
-            { NSMutableArray *ics = [NSMutableArray array]; for (NSUInteger k = 0; k < names.count; k++) [ics addObject:@"film"]; gSheetIcons = ics; }
             AutoACPresentSheet(AutoACT(@"Chất lượng video"), title, names, ^(NSInteger i) {
                 gDownloading = YES;
                 AutoACRunDownload(videos[i], audio, title);
@@ -572,10 +605,8 @@ void AutoACStartDownload(BOOL audioOnly) {
         return;
     }
     BOOL native = AutoACNativeDownloadAvailable(videoID);
-    NSMutableArray *opts = [@[AutoACT(@"Bảng chia sẻ / Tệp"), AutoACT(@"Lưu vào Ảnh")] mutableCopy];
-    NSMutableArray *ics = [@[@"square.and.arrow.up", @"photo.on.rectangle"] mutableCopy];
-    if (native) { [opts addObject:AutoACT(@"Lưu vào Đã tải xuống (YouTube)")]; [ics addObject:@"arrow.down.app.fill"]; }
-    gSheetIcons = ics;
+    NSMutableArray *opts = [@[AutoACT(@"Bảng chia sẻ / Tệp"), AutoACT(@"Lưu vào thư viện Ảnh")] mutableCopy];
+    if (native) [opts addObject:AutoACT(@"Lưu vào thư viện YouTube")];
     AutoACPresentSheet(AutoACT(@"Lưu video vào đâu?"), nil, opts, ^(NSInteger i) {
         if (native && i == 2) { AutoACReplayNativeDownload(); return; }
         gToPhotos = (i == 1);
@@ -1279,13 +1310,13 @@ static id gNativeOfflineCommand; static __weak id gNativeOfflineView, gNativeOff
 static NSString *gNativeOfflineVID; static BOOL gNativeBypass;
 BOOL AutoACNativeDownloadAvailable(NSString *vid) { return gNativeOfflineCommand && [gNativeOfflineVID isEqualToString:vid ?: @""]; }
 void AutoACReplayNativeDownload(void) {
-    if (!gNativeOfflineCommand) { AutoACShowHub(@"exclamationmark.triangle.fill", UIColor.systemOrangeColor, AutoACT(@"Không lưu được vào Đã tải xuống"), @"", 2.6); return; }
+    if (!gNativeOfflineCommand) { AutoACShowHub(@"exclamationmark.triangle.fill", UIColor.systemOrangeColor, AutoACT(@"Không lưu được vào thư viện YouTube"), @"", 2.6); return; }
     gNativeBypass = YES;
     BOOL ok = AutoACSendCommand(gNativeOfflineCommand);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ gNativeBypass = NO; });
     AutoACEvent(@"tải: gửi lại lệnh tải gốc của YouTube → %@", ok ? @"đã gửi" : @"thất bại");
-    if (ok) AutoACShowHub(@"arrow.down.circle.fill", UIColor.systemBlueColor, AutoACT(@"Đã thêm vào Đã tải xuống của YouTube"), @"", 2.6);
-    else AutoACShowHub(@"exclamationmark.triangle.fill", UIColor.systemOrangeColor, AutoACT(@"Không lưu được vào Đã tải xuống"), @"", 2.6);
+    if (ok) AutoACShowHub(@"arrow.down.circle.fill", UIColor.systemBlueColor, AutoACT(@"Đã thêm vào thư viện YouTube"), @"", 2.6);
+    else AutoACShowHub(@"exclamationmark.triangle.fill", UIColor.systemOrangeColor, AutoACT(@"Không lưu được vào thư viện YouTube"), @"", 2.6);
 }
 static BOOL AutoACDownloadHandleCommand(id command, id view, id sender) {
     if (![kPrefs boolForKey:kPlayerButtonKey] || gNativeBypass) return NO;

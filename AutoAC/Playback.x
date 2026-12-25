@@ -120,22 +120,26 @@ static NSString *AutoACParseJSON3(NSData *data, BOOL stamps) {
     return lines.count ? [lines componentsJoinedByString:@"\n"] : nil;
 }
 
+static void AutoACShareTextFile(NSString *text, NSString *name) {
+    NSString *file = [NSTemporaryDirectory() stringByAppendingPathComponent:[name stringByAppendingString:@".txt"]];
+    [text writeToFile:file atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    UIActivityViewController *share = [[UIActivityViewController alloc]
+        initWithActivityItems:@[[NSURL fileURLWithPath:file]] applicationActivities:nil];
+    UIViewController *top = AutoACTopViewController();
+    share.popoverPresentationController.sourceView = top.view;
+    share.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(top.view.bounds), CGRectGetMidY(top.view.bounds), 1, 1);
+    [top presentViewController:share animated:YES completion:nil];
+}
 static void AutoACOfferText(NSString *text, NSString *name) {
     AutoACPresentSheet(name, nil, @[AutoACT(@"Sao chép"), AutoACT(@"Lưu thành tệp .txt")], ^(NSInteger i) {
         if (i == 0) { AutoACCopyText(text, AutoACT(@"Đã sao chép")); return; }
-        NSString *file = [NSTemporaryDirectory() stringByAppendingPathComponent:
-                          [name stringByAppendingString:@".txt"]];
-        [text writeToFile:file atomically:YES encoding:NSUTF8StringEncoding error:nil];
-        UIActivityViewController *share = [[UIActivityViewController alloc]
-            initWithActivityItems:@[[NSURL fileURLWithPath:file]] applicationActivities:nil];
-        UIViewController *top = AutoACTopViewController();
-        share.popoverPresentationController.sourceView = top.view;
-        share.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(top.view.bounds), CGRectGetMidY(top.view.bounds), 1, 1);
-        [top presentViewController:share animated:YES completion:nil];
+        AutoACShareTextFile(text, name);
     });
 }
 
+static BOOL gSubDirect = NO, gSubSaveFile = NO;   // chế độ một chạm từ menu tải: sao chép luôn / lưu tệp luôn
 static void AutoACFetchSubtitle(NSDictionary *track, BOOL stamps, NSString *tlang) {
+    BOOL direct = gSubDirect, saveFile = gSubSaveFile; gSubDirect = gSubSaveFile = NO;
     NSString *base = track[@"baseUrl"];
     if (![base isKindOfClass:NSString.class]) return;
     NSString *urlString = [base stringByAppendingString:@"&fmt=json3"];
@@ -153,7 +157,10 @@ static void AutoACFetchSubtitle(NSDictionary *track, BOOL stamps, NSString *tlan
                               AutoACT(@"Không lấy được phụ đề"), AutoACT(@"Video có thể không có phụ đề"), 2.8);
                 return;
             }
-            AutoACOfferText(text, stamps ? AutoACT(@"Phụ đề kèm thời gian") : AutoACT(@"Phụ đề"));
+            NSString *name = stamps ? AutoACT(@"Phụ đề kèm thời gian") : AutoACT(@"Phụ đề");
+            if (saveFile) AutoACShareTextFile(text, name);
+            else if (direct) AutoACCopyText(text, AutoACT(@"Đã sao chép phụ đề"));
+            else AutoACOfferText(text, name);
         });
     });
 }
@@ -162,6 +169,7 @@ void AutoACCopySubtitles(BOOL stamps, NSString *tlang) {
     AutoACWithPlayerInfo(^(NSDictionary *json, NSString *vid) {
         NSArray *tracks = json[@"captions"][@"playerCaptionsTracklistRenderer"][@"captionTracks"];
         if (![tracks isKindOfClass:NSArray.class] || tracks.count == 0) {
+            gSubDirect = gSubSaveFile = NO;
             AutoACShowHub(@"exclamationmark.circle.fill", UIColor.systemOrangeColor,
                           AutoACT(@"Video không có phụ đề"), @"", 2.6);
             return;
@@ -280,6 +288,7 @@ static void AutoACTranslateAndShowTo(NSString *text, BOOL copyToo, NSString *lan
             return;
         }
         if (copyToo) { AutoACCopyText(result, AutoACT(@"Đã dịch và sao chép")); return; }
+        gSheetBoxMessage = YES;
         AutoACPresentSheet(AutoACT(@"Bản dịch"), result, @[AutoACT(@"Sao chép bản dịch")], ^(NSInteger i) {
             AutoACCopyText(result, AutoACT(@"Đã sao chép bản dịch"));
         });
@@ -335,21 +344,26 @@ static NSString *AutoACFindHandleIn(id node, NSUInteger depth) {
 
 // Bảng công cụ văn bản dùng chung cho bình luận và tiêu đề video.
 static CFTimeInterval gTextToolsAt = 0;
-static void AutoACPresentTextTools(NSString *heading, NSString *text, NSString *copiedMsg, NSString *handle) {
+static void AutoACPresentTextToolsEx(NSString *heading, NSString *text, NSString *copiedMsg, NSString *handle, BOOL withChannel) {
     CFTimeInterval now = CACurrentMediaTime();
     if (now - gTextToolsAt < 1.0) return;   // hai cơ chế cùng nhận một lần nhấn giữ thì chỉ mở một bảng
     gTextToolsAt = now;
     [[UIImpactFeedbackGenerator.alloc initWithStyle:UIImpactFeedbackStyleMedium] impactOccurred];
-    gSheetHoldRows = [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(1, 2)];
+    gSheetHoldRows = [NSIndexSet indexSetWithIndex:1];
     gSheetHoldHandler = ^(NSInteger i) {
-        AutoACPickLanguage(^(NSString *code) { AutoACTranslateAndShowTo(text, i == 2, code); });
+        AutoACPickLanguage(^(NSString *code) { AutoACTranslateAndShowTo(text, NO, code); });
     };
+    NSMutableArray<NSString *> *opts = [@[AutoACT(@"Sao chép"), AutoACT(@"Dịch ngôn ngữ")] mutableCopy];
+    if (withChannel) [opts addObject:AutoACT(@"Xem kênh YouTube")];
     AutoACPresentSheet(heading, [NSString stringWithFormat:AutoACT(@"Chạm Dịch ngôn ngữ: dịch sang %@ · Nhấn giữ: chọn ngôn ngữ khác"), AutoACDeviceLangName()],
-        @[AutoACT(@"Sao chép"), AutoACT(@"Dịch ngôn ngữ"), AutoACT(@"Dịch và sao chép"), AutoACT(@"Xem kênh YouTube")], ^(NSInteger i) {
-        if (i == 3) { if (handle.length) AutoACOpenYouTubeURL(handle); else AutoACOpenOwnerChannel(); }
+        opts, ^(NSInteger i) {
+        if (i == 2) { if (handle.length) AutoACOpenYouTubeURL(handle); else AutoACOpenOwnerChannel(); }
         else if (i == 0) AutoACCopyText(text, copiedMsg);
-        else AutoACTranslateAndShow(text, i == 2);
+        else AutoACTranslateAndShow(text, NO);
     });
+}
+static void AutoACPresentTextTools(NSString *heading, NSString *text, NSString *copiedMsg, NSString *handle) {
+    AutoACPresentTextToolsEx(heading, text, copiedMsg, handle, YES);
 }
 
 id AutoACNodeValue(id node, NSString *name) {
@@ -544,7 +558,21 @@ static BOOL AutoACTitleHitRejected(UIView *hit) {
                 return;
             }
         }
-        AutoACEvent(@"title long-press: không khớp tiêu đề. chữ=%@ chuỗi=%@", [cands componentsJoinedByString:@" | "], [chain componentsJoinedByString:@" > "]);
+        // không phải tiêu đề: thử mô tả (chữ quanh điểm chạm là một đoạn của mô tả video)
+        NSString *desc = [details isKindOfClass:NSDictionary.class] ? details[@"shortDescription"] : nil;
+        if ([desc isKindOfClass:NSString.class] && desc.length > 0) {
+            NSString *flat = [[desc componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] componentsJoinedByString:@" "];
+            for (NSString *c in cands) {
+                NSString *n = [[[AutoACNormTitle(c) componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] componentsJoinedByString:@" "] copy];
+                if (n.length < 12) continue;
+                NSString *probe = n.length > 40 ? [n substringToIndex:40] : n;
+                if ([flat containsString:probe] || [flat hasPrefix:n]) {
+                    AutoACPresentTextToolsEx(AutoACT(@"Mô tả video"), desc, AutoACT(@"Đã sao chép mô tả"), nil, NO);
+                    return;
+                }
+            }
+        }
+        AutoACEvent(@"title long-press: không khớp tiêu đề/mô tả. chữ=%@ chuỗi=%@", [cands componentsJoinedByString:@" | "], [chain componentsJoinedByString:@" > "]);
     });
 }
 @end
@@ -660,6 +688,11 @@ static UIView *AutoACFindBannerIn(UIView *v, CGPoint ptInWindow, UIWindow *windo
         BOOL img = ([v isKindOfClass:UIImageView.class] && ((UIImageView *)v).image) || v.layer.contents != nil;
         if (img) return v;
     }
+    // ảnh đại diện kênh: khung vuông bo tròn, đủ lớn để không bắt nhầm ảnh nhỏ trong danh sách
+    if (r.size.width >= 56 && r.size.width <= 260 && fabs(r.size.width - r.size.height) < 2 && v.layer.cornerRadius >= r.size.width / 2 - 1.5) {
+        BOOL img = ([v isKindOfClass:UIImageView.class] && ((UIImageView *)v).image) || v.layer.contents != nil;
+        if (img) return v;
+    }
     for (UIView *sub in v.subviews.reverseObjectEnumerator) {
         UIView *hit = AutoACFindBannerIn(sub, ptInWindow, window, depth + 1);
         if (hit) return hit;
@@ -702,7 +735,7 @@ static UIImage *AutoACImageOfView(UIView *v, NSURL **urlOut) {
     id node = b ? AutoACNodeValue(b, @"node") : nil;
     NSURL *url = node ? AutoACNodeValue(node, @"URL") : nil;
     if (![url isKindOfClass:NSURL.class]) url = nil;
-    AutoACEvent(@"ảnh bìa: view=%@ ảnh=%@ url=%@", b ? NSStringFromClass(b.class) : @"-", img ? @"có" : @"không", url.absoluteString ?: @"-");
+    AutoACEvent(@"ảnh bìa/đại diện: view=%@ ảnh=%@ url=%@", b ? NSStringFromClass(b.class) : @"-", img ? @"có" : @"không", url.absoluteString ?: @"-");
     if (!img) return;
     [UIImpactFeedbackGenerator.new impactOccurred];
     AutoACShowImageViewer(img, url);
@@ -816,6 +849,24 @@ void AutoACAttachPostSaveButton(UIView *container) {
         [button.heightAnchor constraintEqualToConstant:44]]];
 }
 
+void AutoACCopySubtitlesDirect(void) { gSubDirect = YES; gSubSaveFile = NO; AutoACCopySubtitles(NO, nil); }
+void AutoACDownloadSubtitles(void) { gSubSaveFile = YES; gSubDirect = NO; AutoACCopySubtitles(NO, nil); }
+void AutoACCopyLinkDirect(void) {
+    NSString *videoID = AutoACCurrentVideoID();
+    if (videoID.length == 0) { AutoACShowHub(@"play.slash.fill", UIColor.systemOrangeColor, AutoACT(@"Hãy mở một video trước"), @"", 2.2); return; }
+    AutoACCopyText([@"https://youtu.be/" stringByAppendingString:videoID], AutoACT(@"Đã sao chép liên kết"));
+}
+
+static NSString *AutoACTransCode(void) {
+    NSString *code = AutoACDeviceLangCode();
+    if ([code isEqualToString:@"zh-CN"]) code = @"zh-Hans"; else if ([code isEqualToString:@"zh-TW"]) code = @"zh-Hant";
+    return code;
+}
+static NSString *AutoACSubTransCode(NSString *code) {
+    if ([code isEqualToString:@"zh-CN"]) return @"zh-Hans";
+    if ([code isEqualToString:@"zh-TW"]) return @"zh-Hant";
+    return code;
+}
 void AutoACShowCopyMenu(void) {
     NSString *videoID = AutoACCurrentVideoID();
     if (videoID.length == 0) {
@@ -823,35 +874,58 @@ void AutoACShowCopyMenu(void) {
         return;
     }
     double seconds = AutoACCurrentTime();
-    NSMutableArray<NSString *> *names = [NSMutableArray arrayWithObject:AutoACT(@"Liên kết video")];
-    BOOL hasTime = seconds >= 1;
-    if (hasTime) [names addObject:AutoACT(@"Liên kết tại thời điểm này")];
-    [names addObjectsFromArray:@[AutoACT(@"Tiêu đề"), AutoACT(@"Mô tả"), AutoACT(@"Phụ đề"), AutoACT(@"Phụ đề kèm thời gian"), AutoACT(@"Phụ đề dịch theo ngôn ngữ thiết bị")]];
-    AutoACPresentSheet(AutoACT(@"Sao chép"), nil, names, ^(NSInteger i) {
-        NSString *name = names[i];
-        NSString *link = [@"https://youtu.be/" stringByAppendingString:videoID];
-        if ([name isEqualToString:AutoACT(@"Liên kết video")]) {
-            AutoACCopyText(link, AutoACT(@"Đã sao chép liên kết"));
-        } else if (hasTime && [name isEqualToString:AutoACT(@"Liên kết tại thời điểm này")]) {
-            AutoACCopyText([link stringByAppendingFormat:@"?t=%ld", (long)seconds], AutoACT(@"Đã sao chép liên kết"));
-        } else if ([name isEqualToString:AutoACT(@"Phụ đề")]) {
-            AutoACCopySubtitles(NO, nil);
-        } else if ([name isEqualToString:AutoACT(@"Phụ đề kèm thời gian")]) {
-            AutoACCopySubtitles(YES, nil);
-        } else if ([name isEqualToString:AutoACT(@"Phụ đề dịch theo ngôn ngữ thiết bị")]) {
-            {
-                NSString *code = AutoACDeviceLangCode();
-                if ([code isEqualToString:@"zh-CN"]) code = @"zh-Hans"; else if ([code isEqualToString:@"zh-TW"]) code = @"zh-Hant";
-                AutoACCopySubtitles(NO, code);
+    NSString *link = [@"https://youtu.be/" stringByAppendingString:videoID];
+    // Gọn, theo thứ tự a-z: Liên kết, Mô tả, Phụ đề, Tiêu đề
+    NSArray<NSString *> *top = @[AutoACT(@"Liên kết"), AutoACT(@"Mô tả"), AutoACT(@"Phụ đề"), AutoACT(@"Tiêu đề")];
+    AutoACPresentSheet(AutoACT(@"Sao chép"), nil, top, ^(NSInteger t) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (t == 0) {          // Liên kết
+                BOOL hasTime = seconds >= 1;
+                NSMutableArray *names = [NSMutableArray arrayWithObject:AutoACT(@"Liên kết")];
+                if (hasTime) [names addObject:AutoACT(@"Liên kết tại thời điểm này")];
+                if (!hasTime) { AutoACCopyText(link, AutoACT(@"Đã sao chép liên kết")); return; }
+                AutoACPresentSheet(AutoACT(@"Liên kết"), nil, names, ^(NSInteger i) {
+                    if (i == 0) AutoACCopyText(link, AutoACT(@"Đã sao chép liên kết"));
+                    else AutoACCopyText([link stringByAppendingFormat:@"?t=%ld", (long)seconds], AutoACT(@"Đã sao chép liên kết"));
+                });
+            } else if (t == 1) {   // Mô tả
+                gSheetHoldRows = [NSIndexSet indexSetWithIndex:1];
+                gSheetHoldHandler = ^(NSInteger i) {
+                    AutoACPickLanguage(^(NSString *code) {
+                        AutoACWithPlayerInfo(^(NSDictionary *json, NSString *vid) {
+                            NSString *d = json[@"videoDetails"][@"shortDescription"];
+                            if ([d isKindOfClass:NSString.class] && d.length) AutoACTranslateAndShowTo(d, NO, code);
+                            else AutoACShowHub(@"exclamationmark.triangle.fill", UIColor.systemOrangeColor, AutoACT(@"Không đọc được mô tả"), @"", 2.2);
+                        });
+                    });
+                };
+                AutoACPresentSheet(AutoACT(@"Mô tả"), AutoACT(@"Chạm: dịch sang ngôn ngữ thiết bị · Nhấn giữ: chọn ngôn ngữ khác"),
+                                   @[AutoACT(@"Sao chép mô tả"), AutoACT(@"Dịch mô tả")], ^(NSInteger i) {
+                    AutoACWithPlayerInfo(^(NSDictionary *json, NSString *vid) {
+                        NSString *d = json[@"videoDetails"][@"shortDescription"];
+                        if (![d isKindOfClass:NSString.class] || d.length == 0) { AutoACShowHub(@"exclamationmark.triangle.fill", UIColor.systemOrangeColor, AutoACT(@"Không đọc được mô tả"), @"", 2.2); return; }
+                        if (i == 0) AutoACCopyText(d, AutoACT(@"Đã sao chép mô tả"));
+                        else AutoACTranslateAndShowTo(d, NO, nil);
+                    });
+                });
+            } else if (t == 2) {   // Phụ đề
+                gSheetHoldRows = [NSIndexSet indexSetWithIndex:2];
+                gSheetHoldHandler = ^(NSInteger i) {
+                    AutoACPickLanguage(^(NSString *code) { AutoACCopySubtitles(NO, AutoACSubTransCode(code)); });
+                };
+                AutoACPresentSheet(AutoACT(@"Phụ đề"), AutoACT(@"Dòng cuối: nhấn giữ để chọn ngôn ngữ dịch"),
+                                   @[AutoACT(@"Phụ đề"), AutoACT(@"Phụ đề kèm thời gian"), AutoACT(@"Phụ đề dịch theo ngôn ngữ thiết bị")], ^(NSInteger i) {
+                    if (i == 0) AutoACCopySubtitles(NO, nil);
+                    else if (i == 1) AutoACCopySubtitles(YES, nil);
+                    else AutoACCopySubtitles(NO, AutoACTransCode());
+                });
+            } else {               // Tiêu đề
+                AutoACWithPlayerInfo(^(NSDictionary *json, NSString *vid) {
+                    NSString *text = json[@"videoDetails"][@"title"];
+                    AutoACCopyText([text isKindOfClass:NSString.class] ? text : nil, AutoACT(@"Đã sao chép tiêu đề"));
+                });
             }
-        } else {
-            BOOL wantTitle = [name isEqualToString:AutoACT(@"Tiêu đề")];
-            AutoACWithPlayerInfo(^(NSDictionary *json, NSString *vid) {
-                NSString *text = wantTitle ? json[@"videoDetails"][@"title"] : json[@"videoDetails"][@"shortDescription"];
-                AutoACCopyText([text isKindOfClass:NSString.class] ? text : nil,
-                               wantTitle ? AutoACT(@"Đã sao chép tiêu đề") : AutoACT(@"Đã sao chép mô tả"));
-            });
-        }
+        });
     });
 }
 

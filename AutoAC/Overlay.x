@@ -2186,19 +2186,8 @@ static void AutoACShowPlayerMenuFiltered(NSArray<NSString *> *onlyTitles) {
     [list sortUsingComparator:^NSComparisonResult(AutoACItem *a, AutoACItem *b) { return AutoACCompareVI(a.title, b.title); }];
     if (list.count == 0) return;
     NSMutableArray<NSString *> *names = [NSMutableArray array];
-    NSMutableArray<NSString *> *icons = [NSMutableArray array];
-    for (AutoACItem *i in list) {
-        [names addObject:i.title];
-        NSString *t = i.title;
-        NSString *sym = [t isEqualToString:AutoACT(@"Tải video")] ? @"arrow.down.circle.fill"
-                      : [t isEqualToString:AutoACT(@"Tải âm thanh")] ? @"waveform"
-                      : [t isEqualToString:AutoACT(@"Lưu ảnh bìa")] ? @"photo"
-                      : [t isEqualToString:AutoACT(@"Sao chép")] ? @"doc.on.doc"
-                      : (i.symbol.length ? i.symbol : @"circle");
-        [icons addObject:sym];
-    }
-    gSheetIcons = icons;
-    AutoACPresentSheet(nil, nil, names, ^(NSInteger idx) {
+    for (AutoACItem *i in list) [names addObject:i.title];
+    AutoACPresentSheet(AutoACT(@"Menu"), nil, names, ^(NSInteger idx) {
         void (^action)(void) = list[idx].action;
         // chờ bảng chọn đóng hẳn rồi mới chạy, vì nhiều chức năng lại mở bảng chọn khác
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)),
@@ -2219,7 +2208,7 @@ static NSString *gShortsLastID = nil;
     if (vid.length == 0) return;
     if (inShorts) gShortsLastID = [vid copy];
     gVideoIDOverride = [vid copy];
-    NSArray<NSString *> *menuTitles = @[AutoACT(@"Tải video"), AutoACT(@"Tải âm thanh"), AutoACT(@"Sao chép"), AutoACT(@"Lưu ảnh bìa")];
+    NSArray<NSString *> *menuTitles = @[AutoACT(@"Tải video"), AutoACT(@"Tải âm thanh"), AutoACT(@"Tải phụ đề"), AutoACT(@"Sao chép"), AutoACT(@"Lưu ảnh")];
     AutoACShowPlayerMenuFiltered(menuTitles);
     NSString *keep = [vid copy];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{

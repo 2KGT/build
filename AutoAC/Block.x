@@ -374,7 +374,7 @@ void AutoACShowSponsorCategories(void) {
         [rows.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor],
     ]];
     CGFloat top = MIN(MAX(gLastMenuAnchor.y + 24, window.safeAreaInsets.top + 8), CGRectGetHeight(window.bounds) * 0.35);
-    AutoACShowPanel(@"Adblock", AutoACT(@"Tự bỏ qua, báo, loại đoạn"), scroll, top, AutoACT(@"Mặc định"), ^{
+    AutoACShowPanel(@"SponsorBlock", AutoACT(@"Tự bỏ qua, báo, loại đoạn"), scroll, top, AutoACT(@"Mặc định"), ^{
         [kPrefs removeObjectForKey:kSponsorCatsKey];
         gSponsorVideo = nil;
         AutoACSponsorLoad(AutoACCurrentVideoID());

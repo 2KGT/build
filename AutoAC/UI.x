@@ -674,10 +674,19 @@ NSArray<AutoACItem *> *AutoACBuildItems(void) {
     [items addObject:ACAction(AutoACT(@"Sao chép"), AutoACT(@"Liên kết, tiêu đề, mô tả"), @"doc.on.doc.fill", UIColor.systemTealColor,
         AutoACT(@"Mở từ nút Tải xuống. Sao chép liên kết ngắn, liên kết tại thời điểm đang xem, tiêu đề, mô tả, hoặc phụ đề (thường, kèm thời gian, dịch sang tiếng Việt, có thể lưu thành tệp .txt)."),
         ^{ AutoACDismissMenu(); AutoACShowCopyMenu(); })];
+    [items addObject:ACAction(AutoACT(@"Sao chép liên kết"), AutoACT(@"youtu.be"), @"link", UIColor.systemTealColor,
+        AutoACT(@"Mở từ nút Tải xuống. Sao chép liên kết ngắn của video đang xem."),
+        ^{ AutoACDismissMenu(); AutoACCopyLinkDirect(); })];
+    [items addObject:ACAction(AutoACT(@"Sao chép phụ đề"), AutoACT(@"Vào bộ nhớ tạm"), @"captions.bubble.fill", UIColor.systemTealColor,
+        AutoACT(@"Mở từ nút Tải xuống. Sao chép toàn bộ phụ đề của video đang xem; nếu có nhiều ngôn ngữ sẽ hỏi chọn."),
+        ^{ AutoACDismissMenu(); AutoACCopySubtitlesDirect(); })];
+    [items addObject:ACAction(AutoACT(@"Tải phụ đề"), @"TXT", @"text.badge.plus", UIColor.systemIndigoColor,
+        AutoACT(@"Mở từ nút Tải xuống. Lưu phụ đề của video đang xem thành tệp .txt qua bảng chia sẻ (vào Tệp hoặc app khác)."),
+        ^{ AutoACDismissMenu(); AutoACDownloadSubtitles(); })];
     [items addObject:ACAction(AutoACT(@"Tốc độ và tua"), AutoACT(@"Mở video, chạm đúp"), @"speedometer", UIColor.systemTealColor,
         AutoACT(@"Chọn tốc độ phát khi mở video (0.5x đến 3x) và số giây tua khi chạm đúp (5 đến 60 giây). Chọn Theo YouTube để dùng mặc định."),
         ^{ AutoACDismissMenu(); AutoACShowPlaybackSettings(); })];
-    [items addObject:ACAction(AutoACT(@"Lưu ảnh bìa"), AutoACT(@"Vào Ảnh"), @"photo.fill", UIColor.systemYellowColor,
+    [items addObject:ACAction(AutoACT(@"Lưu ảnh"), AutoACT(@"Vào Ảnh"), @"photo.fill", UIColor.systemYellowColor,
         AutoACT(@"Mở từ nút Tải xuống. Lưu ảnh bìa độ phân giải cao nhất của video hoặc Short đang xem vào thư viện Ảnh."),
         ^{ AutoACDismissMenu(); AutoACSaveThumbnail(); })];
     [items addObject:ACAction(AutoACT(@"Tải âm thanh"), @"M4A", @"waveform", UIColor.systemPinkColor,
@@ -749,7 +758,7 @@ NSArray<AutoACItem *> *AutoACBuildItems(void) {
         AutoACT(@"Chạm nút Tải xuống gốc của YouTube (hàng nút dưới video) hoặc mục Tải xuống trong menu … ở góc dưới bên phải video sẽ mở bảng tải của AutoAC thay cho bảng của YouTube. Có thể bật cùng Nút icon tải khi cần."), ^{ AutoACRelayoutPlayerButton(); })];
 
     // ── SponsorBlock ──
-    [items addObject:ACAction(@"Adblock", AutoACT(@"Tự bỏ qua, báo, loại đoạn"), @"forward.end.alt.fill", UIColor.systemGreenColor,
+    [items addObject:ACAction(@"SponsorBlock", AutoACT(@"Tự bỏ qua, báo, loại đoạn"), @"forward.end.alt.fill", UIColor.systemGreenColor,
         AutoACT(@"Cài đặt SponsorBlock (dữ liệu từ sponsor.ajay.app): bật tự bỏ qua, báo khi bỏ qua và chọn các loại đoạn sẽ tự bỏ qua: tài trợ, tự quảng bá, nhắc tương tác, mở đầu, kết, xem trước, phần không phải nhạc, đoạn thừa."),
         ^{ AutoACDismissMenu(); AutoACShowSponsorCategories(); })];
     items.lastObject.inlineRow = YES;
@@ -824,13 +833,13 @@ NSArray<AutoACItem *> *AutoACBuildItems(void) {
         AutoACT(@"Hiện nút lưu ở góc trên bên trái khi xem ảnh trong bài đăng cộng đồng, lưu bản gốc vào Ảnh. Cần mở lại app."), restart)];
 
     // Tác vụ tải xuống và sao chép nằm trong nhóm Tải xuống; các tác vụ trình phát cũ đã bỏ khỏi menu
-    NSSet<NSString *> *downloadTitles = [NSSet setWithArray:@[AutoACT(@"Tải video"), AutoACT(@"Tải âm thanh"), AutoACT(@"Lưu ảnh bìa"), AutoACT(@"Sao chép")]];
+    NSSet<NSString *> *downloadTitles = [NSSet setWithArray:@[AutoACT(@"Tải video"), AutoACT(@"Tải âm thanh"), AutoACT(@"Tải phụ đề"), AutoACT(@"Sao chép phụ đề"), AutoACT(@"Sao chép liên kết"), AutoACT(@"Lưu ảnh"), AutoACT(@"Sao chép")]];
     NSMutableIndexSet *dropIdx = [NSMutableIndexSet indexSet];
     [items enumerateObjectsUsingBlock:^(AutoACItem *i, NSUInteger idx, BOOL *stop) {
         if (!i.action) return;
         if ([i.title isEqualToString:AutoACT(@"Xoá thủ công")] || [i.title isEqualToString:AutoACT(@"Đặt lại")] ||
             [i.title isEqualToString:AutoACT(@"Sao lưu")] || [i.title isEqualToString:AutoACT(@"Khôi phục")]) { i.category = AutoACT(@"Bộ nhớ"); i.inlineRow = YES; }   // xếp xen kẽ theo A-Z cùng công tắc
-        else if ([i.title isEqualToString:@"Adblock"]) i.category = AutoACT(@"Quảng cáo");
+        else if ([i.title isEqualToString:@"SponsorBlock"]) i.category = AutoACT(@"Quảng cáo");
         else if ([i.title isEqualToString:AutoACT(@"Tuỳ chỉnh tab")]) i.category = AutoACT(@"Chung");
         else if ([i.title isEqualToString:AutoACT(@"Tuỳ chỉnh Player")]) i.category = AutoACT(@"Trình phát");
         else if ([downloadTitles containsObject:i.title]) i.category = AutoACT(@"Tải xuống");
@@ -847,7 +856,7 @@ static NSDictionary<NSString *, NSArray *> *AutoACCategoryStyle(void) {
         AutoACT(@"Trình phát"):  @[@"play.rectangle.fill", UIColor.systemTealColor],
         AutoACT(@"Quảng cáo"): @[@"shield.fill", UIColor.systemRedColor],
         @"Shorts":    @[@"play.square.stack.fill", UIColor.systemOrangeColor],
-        @"Adblock": @[@"forward.end.alt.fill", UIColor.systemGreenColor],
+        @"SponsorBlock": @[@"forward.end.alt.fill", UIColor.systemGreenColor],
         AutoACT(@"Tài khoản"): @[@"person.crop.circle.fill", UIColor.systemBlueColor],
         kCatPlayer:   @[@"sparkles", UIColor.systemPurpleColor],
         AutoACT(@"Tải xuống"): @[@"arrow.down.circle.fill", UIColor.systemBlueColor],
@@ -1642,7 +1651,7 @@ static UIStackView *AutoACBuildInfoPage(NSArray<AutoACItem *> *items) {
     };
     // Xếp A-Z theo tên nhóm
     NSArray<NSArray<NSString *> *> *mainFeatures = @[
-        @[AutoACCategoryDisplayName(AutoACT(@"Quảng cáo")), AutoACT(@"chặn quảng cáo, ẩn popup Premium, Adblock")],
+        @[AutoACCategoryDisplayName(AutoACT(@"Quảng cáo")), AutoACT(@"chặn quảng cáo, ẩn popup Premium, SponsorBlock")],
         @[AutoACT(@"Chung"), AutoACT(@"thanh tab Glass, thêm và sắp xếp tab, ẩn hiệu ứng mở, bài đăng, Mix, Short ở trang chủ")],
         @[AutoACCategoryDisplayName(AutoACT(@"Trình phát")), AutoACT(@"tốc độ, PiP, tự thử lại khi lỗi, tắt tự động phát")],
         @[@"Shorts", AutoACT(@"ẩn nút Thích, bình luận, chia sẻ, lưu, Remix, âm thanh, thẻ tạm dừng")],
