@@ -656,6 +656,15 @@ void AutoACInstallShortsShelfHooks(void) {
             static const void *kVerdictKey = &kVerdictKey;
             NSNumber *verdict = objc_getAssociatedObject(self_, kVerdictKey);   // 0 giữ, 3 bài đăng, 4 Mix, 5 game, 7 video AI
             if (!verdict) {
+                // Ngân sách thời gian: `description` rất nặng (đo thấy một lượt nạp tab treo 1–3 giây). Mỗi vòng lặp sự kiện tối đa 50ms cho việc này;
+                // hết ngân sách thì phần tử đó tạm để nguyên (chưa ghi kết luận) và được xét lại ở lần gọi sau
+                static double spentMs; static BOOL resetQueued;
+                if (spentMs > 50.0) {
+                    if (!resetQueued) { resetQueued = YES; dispatch_async(dispatch_get_main_queue(), ^{ spentMs = 0; resetQueued = NO; }); }
+                    return ((id (*)(id, SEL))original)(self_, selector);
+                }
+                CFTimeInterval t0 = CACurrentMediaTime();
+                if (!resetQueued) { resetQueued = YES; dispatch_async(dispatch_get_main_queue(), ^{ spentMs = 0; resetQueued = NO; }); }
                 NSString *d = [self_ description];
                 NSInteger v = 0;
                 if (d.length && ![d containsString:@"history*"]) {
@@ -672,6 +681,7 @@ void AutoACInstallShortsShelfHooks(void) {
                     v = 0;
                 }
                 verdict = @(v);
+                spentMs += (CACurrentMediaTime() - t0) * 1000.0;
                 objc_setAssociatedObject(self_, kVerdictKey, verdict, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             }
             switch (verdict.integerValue) {

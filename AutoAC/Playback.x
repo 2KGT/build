@@ -198,20 +198,48 @@ static NSString *AutoACDeviceLangName(void) {
 // Dịch bằng Google (gtx), sang ngôn ngữ thiết bị
 static void AutoACTranslateTo(NSString *text, NSString *lang, void (^done)(NSString *result)) {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        NSString *q = AutoACEscapeForQuery(text);
-        NSURL *url = [NSURL URLWithString:[@"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&dt=t&tl="
-                                           stringByAppendingString:[(lang.length ? lang : AutoACDeviceLangCode()) stringByAppendingFormat:@"&q=%@", q]]];
-        NSInteger status = 0;
-        NSData *data = url ? AutoACHTTP([NSURLRequest requestWithURL:url], &status) : nil;
+        NSString *target = lang.length ? lang : AutoACDeviceLangCode();
+        // Văn bản dài (mô tả, bình luận dài) làm URL GET quá dài nên máy chủ trả 414/400 dù mạng vẫn tốt:
+        // gửi bằng POST (nội dung trong body) và cắt thành từng đoạn ≤ 1800 ký tự theo dòng
+        NSMutableArray<NSString *> *chunks = [NSMutableArray array];
+        NSMutableString *cur = [NSMutableString string];
+        for (NSString *line in [text componentsSeparatedByString:@"\n"]) {
+            if (cur.length > 0 && cur.length + line.length + 1 > 1800) { [chunks addObject:[cur copy]]; [cur setString:@""]; }
+            NSString *rest = line;
+            while (rest.length > 1800) {
+                if (cur.length > 0) { [chunks addObject:[cur copy]]; [cur setString:@""]; }
+                [chunks addObject:[rest substringToIndex:1800]]; rest = [rest substringFromIndex:1800];
+            }
+            if (cur.length > 0) [cur appendString:@"\n"];
+            [cur appendString:rest];
+        }
+        if (cur.length > 0) [chunks addObject:[cur copy]];
+
         NSMutableString *out = [NSMutableString string];
-        id obj = (status == 200 && data.length) ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
-        NSArray *parts = [obj isKindOfClass:NSArray.class] && [obj count] > 0 ? obj[0] : nil;
-        if ([parts isKindOfClass:NSArray.class]) {
-            for (NSArray *p in parts) {
-                if ([p isKindOfClass:NSArray.class] && p.count > 0 && [p[0] isKindOfClass:NSString.class]) [out appendString:p[0]];
+        BOOL failed = NO;
+        for (NSString *chunk in chunks) {
+            NSURL *url = [NSURL URLWithString:[@"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&dt=t&tl=" stringByAppendingString:target]];
+            NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
+            req.HTTPMethod = @"POST";
+            [req setValue:@"application/x-www-form-urlencoded; charset=UTF-8" forHTTPHeaderField:@"Content-Type"];
+            req.HTTPBody = [[@"q=" stringByAppendingString:AutoACEscapeForQuery(chunk)] dataUsingEncoding:NSUTF8StringEncoding];
+            req.timeoutInterval = 20;
+            NSInteger status = 0;
+            NSData *data = url ? AutoACHTTP(req, &status) : nil;
+            id obj = (status == 200 && data.length) ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+            NSArray *parts = [obj isKindOfClass:NSArray.class] && [obj count] > 0 ? obj[0] : nil;
+            NSUInteger before = out.length;
+            if ([parts isKindOfClass:NSArray.class]) {
+                for (NSArray *p in parts) {
+                    if ([p isKindOfClass:NSArray.class] && p.count > 0 && [p[0] isKindOfClass:NSString.class]) [out appendString:p[0]];
+                }
+            }
+            if (out.length == before) {
+                AutoACLog(@"thông báo", @"dịch lỗi: HTTP %ld · %lu byte · đoạn %lu ký tự", (long)status, (unsigned long)data.length, (unsigned long)chunk.length);
+                failed = YES; break;
             }
         }
-        dispatch_async(dispatch_get_main_queue(), ^{ done(out.length ? [out copy] : nil); });
+        dispatch_async(dispatch_get_main_queue(), ^{ done((!failed && out.length) ? [out copy] : nil); });
     });
 }
 

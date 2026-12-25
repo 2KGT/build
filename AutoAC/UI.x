@@ -121,7 +121,8 @@ void AutoACShowHub(NSString *symbol, UIColor *tint, NSString *text,
     container.userInteractionEnabled = NO;
     AutoACStyleShadow(container, 0.14, 8, CGSizeMake(0, 3));
 
-    UIVisualEffectView *blur = AutoACAttachGlassBackground(container, 16, YES, [[UIColor blackColor] colorWithAlphaComponent:0.42]);   // nền kính tối + chữ trắng: không bị loá khi kính phản chiếu nền sáng   // thông báo ngả nhẹ màu theo loại (xanh lá, cam…)
+    UIVisualEffectView *blur = AutoACAttachGlassBackground(container, 16, YES, nil);   // không tint: tint đen làm hiện một khối tối bo góc nằm TRONG viên kính (thấy như hai lớp)
+    //   // nền kính tối + chữ trắng: không bị loá khi kính phản chiếu nền sáng   // thông báo ngả nhẹ màu theo loại (xanh lá, cam…)
 
     UIImageSymbolConfiguration *cfg =
         [UIImageSymbolConfiguration configurationWithPointSize:16 weight:UIImageSymbolWeightSemibold];
@@ -1415,6 +1416,7 @@ static NSString *AutoACDiagnosticsText(void) {
     // 1 · Môi trường và lần chạy trước
     [t appendString:AutoACDiagBanner(@"1", AutoACT(@"MÔI TRƯỜNG"))];
     [t appendFormat:AutoACT(@"bản %@ · iOS %@ · %@\n"), kCurrentBuildID, d.systemVersion, d.model];
+    [t appendString:@"mã: lọc-AI-theo-tab + ngân-sách-50ms · lấy-mẫu-ngăn-xếp · kính-1-dải/vòng · hub-không-tint\n"];
     [t appendFormat:AutoACT(@"an toàn mức %ld · kính lỏng %@\n"), (long)gSafeLevel, AutoACGlassAvailable() ? AutoACT(@"có") : AutoACT(@"không")];
     { UIWindow *w = AutoACKeyWindow(); if (w) [t appendFormat:AutoACT(@"cửa sổ %.0f×%.0f · vùng an toàn T%.0f D%.0f Tr%.0f Ph%.0f\n"), w.bounds.size.width, w.bounds.size.height, w.safeAreaInsets.top, w.safeAreaInsets.bottom, w.safeAreaInsets.left, w.safeAreaInsets.right]; }
     [t appendFormat:@"%@\n", gPrevRunNote ?: AutoACT(@"lần chạy trước: không rõ")];
