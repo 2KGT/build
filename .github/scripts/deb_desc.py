@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# version: 1.0.0 | 2026-11-13 | soạn mô tả + ghi chú phiên bản tự động (sửa lỗi / tính năng / chú ý / hỗ trợ tốt nhất) cho .deb, Release, Sileo, Telegram
+# version: 1.1.0 | 2026-12-25 | tự lấy ghi chú từ git: bỏ commit mặc định kiểu 'Add files via upload' / 'Update x' / 'Create x' (trước đây bị xếp nhầm vào ✨ Tính năng mới) | trước đó 1.0.0 | 2026-11-13 | soạn mô tả + ghi chú phiên bản tự động (sửa lỗi / tính năng / chú ý / hỗ trợ tốt nhất) cho .deb, Release, Sileo, Telegram
 # .github/scripts/deb_desc.py
 """
 SOẠN MÔ TẢ & GHI CHÚ PHIÊN BẢN — một nguồn duy nhất cho mọi nơi hiển thị "có gì mới"
@@ -29,7 +29,7 @@ import re
 import sys
 from datetime import datetime, timezone, timedelta
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 MARKER = "━━ Cập nhật tự động ━━"
 MAX_DESC_CHARS = 1800
@@ -138,10 +138,15 @@ def notes_from_git(proj, root):
     except Exception:
         return []
     noise = re.compile(r"^(base|init|initial( commit)?|update|updates|wip|fix|test|tmp|merge\b.*)$", re.I)
+    # Commit mặc định của GitHub / Working Copy / bot — không phải thay đổi thật
+    noise2 = re.compile(
+        r"^(add|added|create|created|upload|uploaded|delete|deleted|update|updated|rename|renamed|move|moved)\b"
+        r"(\s+(files?|folders?|new files?|\S+\.\w{1,6}))?(\s+(via|using|with)\s+(upload|github|web|working copy))?\.?$"
+        r"|^(🚀|🔄|auto[- ]?(sync|commit|build)\b).*", re.I)
     out = []
     for it in items:
         text = re.sub(r"^`[0-9a-f]+`\s*", "", it).strip()
-        if len(text) >= 8 and not noise.match(text):      # bỏ tiêu đề commit quá ngắn / vô nghĩa
+        if len(text) >= 8 and not noise.match(text) and not noise2.match(text):      # bỏ tiêu đề commit quá ngắn / vô nghĩa
             out.append(text)
     return out
 
