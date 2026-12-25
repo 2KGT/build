@@ -218,24 +218,52 @@ static void AutoACTranslateTo(NSString *text, NSString *lang, void (^done)(NSStr
         NSMutableString *out = [NSMutableString string];
         BOOL failed = NO;
         for (NSString *chunk in chunks) {
-            NSURL *url = [NSURL URLWithString:[@"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&dt=t&tl=" stringByAppendingString:target]];
-            NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
-            req.HTTPMethod = @"POST";
-            [req setValue:@"application/x-www-form-urlencoded; charset=UTF-8" forHTTPHeaderField:@"Content-Type"];
-            req.HTTPBody = [[@"q=" stringByAppendingString:AutoACEscapeForQuery(chunk)] dataUsingEncoding:NSUTF8StringEncoding];
-            req.timeoutInterval = 20;
-            NSInteger status = 0;
-            NSData *data = url ? AutoACHTTP(req, &status) : nil;
-            id obj = (status == 200 && data.length) ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
-            NSArray *parts = [obj isKindOfClass:NSArray.class] && [obj count] > 0 ? obj[0] : nil;
             NSUInteger before = out.length;
-            if ([parts isKindOfClass:NSArray.class]) {
-                for (NSArray *p in parts) {
-                    if ([p isKindOfClass:NSArray.class] && p.count > 0 && [p[0] isKindOfClass:NSString.class]) [out appendString:p[0]];
+            NSInteger status = 0;
+            static NSString *const kUA = @"Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
+            // Nhiều đường dịch: bị giới hạn tần suất (HTTP 429) ở đường này thì thử đường kế
+            for (int route = 0; route < 3 && out.length == before; route++) {
+                if (route > 0) [NSThread sleepForTimeInterval:0.4];
+                NSMutableURLRequest *req = nil;
+                if (route == 0) {
+                    req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[@"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&dt=t&tl=" stringByAppendingString:target]]];
+                    req.HTTPMethod = @"POST";
+                    [req setValue:@"application/x-www-form-urlencoded; charset=UTF-8" forHTTPHeaderField:@"Content-Type"];
+                    req.HTTPBody = [[@"q=" stringByAppendingString:AutoACEscapeForQuery(chunk)] dataUsingEncoding:NSUTF8StringEncoding];
+                } else if (route == 1) {
+                    req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[@"https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=" stringByAppendingString:target]]];
+                    req.HTTPMethod = @"POST";
+                    [req setValue:@"application/x-www-form-urlencoded; charset=UTF-8" forHTTPHeaderField:@"Content-Type"];
+                    req.HTTPBody = [[@"q=" stringByAppendingString:AutoACEscapeForQuery(chunk)] dataUsingEncoding:NSUTF8StringEncoding];
+                } else {
+                    req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[@"https://translate.google.com/translate_a/single?client=gtx&sl=auto&dt=t&tl=" stringByAppendingString:target]]];
+                    req.HTTPMethod = @"POST";
+                    [req setValue:@"application/x-www-form-urlencoded; charset=UTF-8" forHTTPHeaderField:@"Content-Type"];
+                    req.HTTPBody = [[@"q=" stringByAppendingString:AutoACEscapeForQuery(chunk)] dataUsingEncoding:NSUTF8StringEncoding];
+                }
+                [req setValue:kUA forHTTPHeaderField:@"User-Agent"];
+                req.timeoutInterval = 20;
+                NSData *data = AutoACHTTP(req, &status);
+                id obj = (status == 200 && data.length) ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+                if (!obj) { AutoACLog(@"thông báo", @"dịch: đường %d HTTP %ld", route, (long)status); continue; }
+                if ([obj isKindOfClass:NSDictionary.class]) {           // dict-chrome-ex: {"sentences":[{"trans":…}]}
+                    for (NSDictionary *sn in obj[@"sentences"]) {
+                        if ([sn isKindOfClass:NSDictionary.class] && [sn[@"trans"] isKindOfClass:NSString.class]) [out appendString:sn[@"trans"]];
+                    }
+                } else if ([obj isKindOfClass:NSArray.class] && [obj count] > 0) {
+                    id first = obj[0];
+                    if ([first isKindOfClass:NSString.class]) [out appendString:first];                         // ["bản dịch", …]
+                    else if ([first isKindOfClass:NSArray.class] && [first count] > 0 && [first[0] isKindOfClass:NSString.class] && ![first[0] isEqualToString:@""] && route != 0 && route != 2 && [first count] == 2 && [first[1] isKindOfClass:NSString.class] && [first[1] length] < 8)
+                        [out appendString:first[0]];                                                            // [["bản dịch","en"]]
+                    else if ([first isKindOfClass:NSArray.class]) {                                              // gtx: [[["đoạn","gốc",…],…],…]
+                        for (id p in first) {
+                            if ([p isKindOfClass:NSArray.class] && [p count] > 0 && [p[0] isKindOfClass:NSString.class]) [out appendString:p[0]];
+                        }
+                    }
                 }
             }
             if (out.length == before) {
-                AutoACLog(@"thông báo", @"dịch lỗi: HTTP %ld · %lu byte · đoạn %lu ký tự", (long)status, (unsigned long)data.length, (unsigned long)chunk.length);
+                AutoACLog(@"thông báo", @"dịch lỗi mọi đường: HTTP cuối %ld · đoạn %lu ký tự", (long)status, (unsigned long)chunk.length);
                 failed = YES; break;
             }
         }

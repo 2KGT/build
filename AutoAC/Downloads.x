@@ -131,13 +131,22 @@ static BOOL AutoACDownloadURL(NSURL *source, int64_t total, NSURL *dest, void (^
         NSData *data = nil;
         for (int attempt = 0; attempt < 4 && !data; attempt++) {
             if (attempt > 0) [NSThread sleepForTimeInterval:0.6 * attempt];
-            NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:source];
-            [request setValue:[NSString stringWithFormat:@"bytes=%lld-%lld", offset, end] forHTTPHeaderField:@"Range"];
+            // Lần chẵn: đoạn yêu cầu bằng header Range; lần lẻ: bằng tham số &range= trên URL (kiểu YouTube tự dùng).
+            // Máy chủ video hay từ chối (403) một trong hai tuỳ loại URL, nên thử cả hai
+            NSURL *reqURL = source;
+            if (attempt % 2 == 1) {
+                NSString *abs = source.absoluteString;
+                if ([abs rangeOfString:@"range="].location == NSNotFound)
+                    reqURL = [NSURL URLWithString:[abs stringByAppendingFormat:@"&range=%lld-%lld", offset, end]] ?: source;
+            }
+            NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:reqURL];
+            if (attempt % 2 == 0) [request setValue:[NSString stringWithFormat:@"bytes=%lld-%lld", offset, end] forHTTPHeaderField:@"Range"];
             [request setValue:kDownloadUA forHTTPHeaderField:@"User-Agent"];
             request.timeoutInterval = 45;
             NSInteger status = 0;
             NSData *d = AutoACHTTP(request, &status);
             if ((status == 206 || status == 200) && d.length > 0) data = d;
+            else AutoACLog(@"tải", @"đoạn %lld-%lld lần %d: HTTP %ld · %lu byte · host %@", offset, end, attempt, (long)status, (unsigned long)d.length, source.host);
         }
         if (!data) { [handle closeFile]; return NO; }
         @try { [handle writeData:data]; }
