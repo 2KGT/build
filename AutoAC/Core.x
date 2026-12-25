@@ -1,4 +1,5 @@
 #import "AutoAC.h"
+#import <mach/mach.h>
 
 // Shared associated-object keys (single address across all files)
 const char kAutoACToolsKey = 0, kAutoACGearKey = 0;
@@ -173,7 +174,49 @@ void AutoACLogDetail(NSString *cat, NSString *fmt, ...) {
 // Đo độ khựng luồng chính: chỉ chạy khi "Nhật ký chẩn đoán" bật (tắt công tắc là gỡ hẳn bộ quan sát). Một vòng lặp sự kiện > 120ms ghi một dòng
 // nhóm "hiệu năng" kèm tab đang xem và thời gian kể từ lần chạm gần nhất, để biết lúc nào khựng (ví dụ khi vào tab Bạn)
 static CFRunLoopObserverRef gStallObs;
-static CFTimeInterval gStallLoopStart;
+static volatile CFTimeInterval gStallLoopStart;
+static mach_port_t gStallMainThread;
+static dispatch_source_t gStallSampler;
+static volatile CFTimeInterval gStallSampledFor;   // đầu vòng lặp đã lấy mẫu rồi (mỗi vòng chỉ một mẫu)
+
+// Lấy mẫu ngăn xếp luồng chính lúc đang khựng: dừng luồng chính rất ngắn, đi theo chuỗi frame pointer vào mảng tĩnh (KHÔNG cấp phát
+// bộ nhớ khi luồng chính đang bị dừng, tránh khoá chết), thả luồng ra rồi mới dịch địa chỉ ra tên hàm và ghi nhật ký
+static void AutoACStallSample(double ms) {
+    enum { kMax = 28 };
+    static uintptr_t frames[kMax];
+    int n = 0;
+    thread_t t = gStallMainThread;
+    if (t == MACH_PORT_NULL || thread_suspend(t) != KERN_SUCCESS) return;
+    arm_thread_state64_t st;
+    mach_msg_type_number_t cnt = ARM_THREAD_STATE64_COUNT;
+    if (thread_get_state(t, ARM_THREAD_STATE64, (thread_state_t)&st, &cnt) == KERN_SUCCESS) {
+        const uintptr_t mask = 0x7FFFFFFFFFULL;   // bỏ bit chữ ký con trỏ (PAC)
+        frames[n++] = (uintptr_t)__darwin_arm_thread_state64_get_pc(st) & mask;
+        uintptr_t fp = (uintptr_t)__darwin_arm_thread_state64_get_fp(st) & mask;
+        uintptr_t lastFp = 0;
+        while (n < kMax && fp != 0 && (fp & 0xF) == 0 && fp > lastFp) {
+            uintptr_t pair[2] = {0, 0};
+            vm_size_t got = 0;
+            if (vm_read_overwrite(mach_task_self(), (vm_address_t)fp, sizeof(pair), (vm_address_t)pair, &got) != KERN_SUCCESS || got != sizeof(pair)) break;
+            uintptr_t ret = pair[1] & mask;
+            if (ret == 0) break;
+            frames[n++] = ret;
+            lastFp = fp;
+            fp = pair[0] & mask;
+        }
+    }
+    thread_resume(t);
+    if (n == 0) return;
+    NSMutableArray<NSString *> *parts = [NSMutableArray array];
+    for (int i = 0; i < n; i++) {
+        Dl_info info = {0};
+        if (!dladdr((const void *)frames[i], &info)) continue;
+        NSString *img = info.dli_fname ? [[NSString stringWithUTF8String:info.dli_fname] lastPathComponent] : @"?";
+        NSString *sym = info.dli_sname ? [NSString stringWithUTF8String:info.dli_sname] : [NSString stringWithFormat:@"+0x%lx", (unsigned long)(frames[i] - (uintptr_t)info.dli_fbase)];
+        [parts addObject:[NSString stringWithFormat:@"%@:%@", [img hasPrefix:@"AutoAC"] ? @"AutoAC" : img, sym]];
+    }
+    AutoACLog(@"hiệu năng", @"  mẫu ngăn xếp lúc khựng >%.0fms: %@", ms, [parts componentsJoinedByString:@" ‹ "]);
+}
 void AutoACStallWatchSet(BOOL on) {
     if (![NSThread isMainThread]) { dispatch_async(dispatch_get_main_queue(), ^{ AutoACStallWatchSet(on); }); return; }
     if (on && !gStallObs) {
@@ -185,7 +228,23 @@ void AutoACStallWatchSet(BOOL on) {
             if (ms > 120.0) AutoACLog(@"hiệu năng", @"khựng %.0fms · tab %@", ms, gListTabIdent.length ? gListTabIdent : @"?");
         });
         if (gStallObs) CFRunLoopAddObserver(CFRunLoopGetMain(), gStallObs, kCFRunLoopCommonModes);
+        gStallMainThread = mach_thread_self();
+        gStallSampler = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_global_queue(QOS_CLASS_UTILITY, 0));
+        dispatch_source_set_timer(gStallSampler, dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), 100 * NSEC_PER_MSEC, 20 * NSEC_PER_MSEC);
+        dispatch_source_set_event_handler(gStallSampler, ^{
+            static CFTimeInterval sampledLate;   // khựng dài: lấy thêm mẫu thứ hai ở mốc 1,2 giây để thấy chỗ kẹt thật sự
+            CFTimeInterval start = gStallLoopStart;
+            if (start <= 0) return;
+            double ms = (CACurrentMediaTime() - start) * 1000.0;
+            if (ms >= 1200.0 && start != sampledLate) { sampledLate = start; gStallSampledFor = start; AutoACStallSample(ms); return; }
+            if (ms < 350.0 || start == gStallSampledFor) return;
+            gStallSampledFor = start;
+            AutoACStallSample(ms);
+        });
+        dispatch_resume(gStallSampler);
     } else if (!on && gStallObs) {
+        if (gStallSampler) { dispatch_source_cancel(gStallSampler); gStallSampler = nil; }
+        if (gStallMainThread != MACH_PORT_NULL) { mach_port_deallocate(mach_task_self(), gStallMainThread); gStallMainThread = MACH_PORT_NULL; }
         CFRunLoopRemoveObserver(CFRunLoopGetMain(), gStallObs, kCFRunLoopCommonModes);
         CFRelease(gStallObs);
         gStallObs = NULL;
