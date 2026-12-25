@@ -373,6 +373,18 @@ static NSDictionary *AutoACOverlayEntry(NSString *ident) {
 
 // Chia các nút vào hàng trên, hàng dưới, cột trái, cột phải và tắt. Nút đang bật mà chưa được xếp vào hàng trên theo A-Z.
 // Nút ở cột trái/phải là độc quyền (không thể cùng lúc ở hàng trên/dưới).
+// Giữ tối đa `cap` nút cuối danh sách (gần nút toàn màn hình), nhưng luôn giữ nút Phát / Dừng nếu có: thiếu chỗ cũng không mất nút tạm dừng
+static NSArray<NSDictionary *> *AutoACKeepTools(NSArray<NSDictionary *> *tools, NSUInteger cap) {
+    if (tools.count <= cap) return tools;
+    NSArray<NSDictionary *> *tail = [tools subarrayWithRange:NSMakeRange(tools.count - cap, cap)];
+    NSDictionary *pp = nil;
+    for (NSDictionary *t in tools) if ([t[@"id"] isEqualToString:@"playpause"]) { pp = t; break; }
+    if (!pp || [tail containsObject:pp]) return tail;
+    NSMutableArray *out = [NSMutableArray array];
+    NSArray *rest = [tools subarrayWithRange:NSMakeRange(tools.count - cap + 1, cap - 1)];
+    for (NSDictionary *t in tools) if (t == pp || [rest containsObject:t]) [out addObject:t];
+    return out;
+}
 static void AutoACOverlayLayoutFull(NSArray<NSString *> **topOut, NSArray<NSString *> **bottomOut, NSArray<NSString *> **offOut,
                                      NSArray<NSString *> **leftOut, NSArray<NSString *> **rightOut);
 void AutoACOverlayLayout(NSArray<NSString *> **topOut, NSArray<NSString *> **bottomOut, NSArray<NSString *> **offOut) {
@@ -5773,6 +5785,19 @@ static void AutoACEnsureBottomRow(UIView *bar, BOOL alphaOnly) {
             CGRect fr = [host convertRect:fs.bounds fromView:fs];
             if (fabs(CGRectGetMidY(cr) - CGRectGetMidY(fr)) < 30) clockRight = MAX(clockRight, CGRectGetMaxX(cr) + 8.0);
         }
+        // tên phân cảnh của YouTube (cùng hàng, ngay sau đồng hồ): hiện thì nút dưới phải tránh nó, hết phân cảnh thì tự co lại
+        UIView *chap = nil;
+        NSMutableArray<UIView *> *q = [NSMutableArray arrayWithObject:[pk isKindOfClass:UIView.class] ? pk : bar];
+        for (NSUInteger visited = 0; q.count && visited < 120 && !chap; visited++) {
+            UIView *v = q.firstObject; [q removeObjectAtIndex:0];
+            if ([v.accessibilityIdentifier isEqualToString:@"id.player.current.chapter.title.view"]) { chap = v; break; }
+            [q addObjectsFromArray:v.subviews];
+        }
+        if (chap && !chap.hidden && chap.alpha > 0.05 && chap.window && CGRectGetWidth(chap.bounds) > 8) {
+            CGRect cr2 = [host convertRect:chap.bounds fromView:chap];
+            CGRect fr = [host convertRect:fs.bounds fromView:fs];
+            if (fabs(CGRectGetMidY(cr2) - CGRectGetMidY(fr)) < 30 && CGRectGetMaxX(cr2) < CGRectGetMinX(fr)) clockRight = MAX(clockRight, CGRectGetMaxX(cr2) + 8.0);
+        }
     }
     AutoACRowGlassBegin();
     AutoACBottomGlass(bar, host, fs, buttons.allValues, clockRight);
@@ -5901,8 +5926,8 @@ static void AutoACEnsureBottomRow(UIView *bar, BOOL alphaOnly) {
         NSArray<NSNumber *> *allC = AutoACOverlayGridCenters(offs, minC, maxC, gapStep, size + 4.0, YES);
         freeCenters = allC.count > 1 ? [allC subarrayWithRange:NSMakeRange(1, allC.count - 1)] : @[];   // nhiều nút: các nút dãn sát nhau rồi dừng ở khoảng cách tối thiểu cố định (size + 4)
     }
-    if (portraitNow) {   // chế độ dọc: tối đa 5 icon (phần dư ẩn, chỉ hiện ở toàn màn hình), xếp liền nhau theo bước gốc, không chừa ô trống
-        if (drawTools.count > 5) drawTools = [drawTools subarrayWithRange:NSMakeRange(drawTools.count - 5, 5)];   // giữ các nút gần cột CC
+    if (portraitNow) {   // chế độ dọc: tối đa 3 icon (phần dư ẩn, chỉ hiện ở toàn màn hình), xếp liền nhau theo bước gốc, không chừa ô trống
+        if (drawTools.count > 3) drawTools = AutoACKeepTools(drawTools, 3);   // dọc: tối đa 3 icon, chừa chỗ cho tên phân cảnh; giữ các nút gần cột CC
         freeCenters = nil;
         CGFloat ccFallback = anchorMid - step;
         startX = round(ccFallback - size / 2.0 - (CGFloat)(MAX((NSInteger)drawTools.count, 1) - 1) * step);
@@ -5916,7 +5941,7 @@ static void AutoACEnsureBottomRow(UIView *bar, BOOL alphaOnly) {
             if (!freeCenters) {   // xếp đều: ô cuối đúng tâm CC; không thu bước, thiếu chỗ thì chỉ hiện số icon vừa đúng bước gốc
                 CGFloat span = ccHost - (clockRight + size / 2.0);
                 NSInteger cap = MAX(1, (NSInteger)floor(MAX(span, 0.0) / step + 0.001) + 1);
-                if (n > cap) { drawTools = [drawTools subarrayWithRange:NSMakeRange(drawTools.count - (NSUInteger)cap, (NSUInteger)cap)]; n = cap; }
+                if (n > cap) { drawTools = AutoACKeepTools(drawTools, (NSUInteger)cap); n = (NSInteger)drawTools.count; }
                 startX = round(ccHost - size / 2.0 - (CGFloat)(n - 1) * step);
             } else if (freeCenters.count > 0) {   // vị trí tự do: dịch cả hàng để icon ngoài cùng sát CC, nhưng không để icon đầu lấn vào khung giờ
                 CGFloat hi = -CGFLOAT_MAX, lo = CGFLOAT_MAX;
