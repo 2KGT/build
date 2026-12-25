@@ -104,6 +104,17 @@ __weak UIView *gHub = nil;
     }];
 }
 
+// Đích chạm cho hub tải xuống: chạm vào thông báo «Đang tải…» mở thẳng trang (i) quản lý tải
+@interface AutoACTapTarget : NSObject
+@property (nonatomic, copy) void (^block)(void);
+- (void)tap:(UITapGestureRecognizer *)g;
+@end
+@implementation AutoACTapTarget
+- (void)tap:(UITapGestureRecognizer *)g { if (g.state == UIGestureRecognizerStateEnded && self.block) self.block(); }
+@end
+static BOOL gMenuOpenInfo = NO;
+void AutoACShowDownloadManager(void);
+
 void AutoACShowHub(NSString *symbol, UIColor *tint, NSString *text,
                           NSString *suffix, NSTimeInterval duration) {
     if (![NSThread isMainThread]) {   // gọi từ luồng khác: chuyển về luồng chính (UIKit + Auto Layout chỉ an toàn ở đó)
@@ -119,6 +130,18 @@ void AutoACShowHub(NSString *symbol, UIColor *tint, NSString *text,
     UIView *container = [[UIView alloc] init];
     container.translatesAutoresizingMaskIntoConstraints = NO;
     container.userInteractionEnabled = NO;
+    {   // hub của việc tải xuống: chạm để xem trạng thái / hàng đợi trong (i)
+        BOOL downloadHub = gDownloading && ([symbol isEqualToString:@"arrow.down.circle.fill"] || [symbol isEqualToString:@"magnifyingglass"] ||
+                                            [symbol isEqualToString:@"film.stack"] || [symbol isEqualToString:@"text.badge.plus"]);
+        if (downloadHub) {
+            container.userInteractionEnabled = YES;
+            AutoACTapTarget *target = [AutoACTapTarget new];
+            target.block = ^{ AutoACShowDownloadManager(); };
+            UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:target action:@selector(tap:)];
+            [container addGestureRecognizer:tap];
+            objc_setAssociatedObject(container, "acTapTarget", target, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+    }
     AutoACStyleShadow(container, 0.14, 8, CGSizeMake(0, 3));
 
     UIVisualEffectView *blur = AutoACAttachGlassBackground(container, 16, YES, nil);   // không tint: tint đen làm hiện một khối tối bo góc nằm TRONG viên kính (thấy như hai lớp)
@@ -726,7 +749,7 @@ NSArray<AutoACItem *> *AutoACBuildItems(void) {
         AutoACT(@"Chạm nút Tải xuống gốc của YouTube (hàng nút dưới video) hoặc mục Tải xuống trong menu … ở góc dưới bên phải video sẽ mở bảng tải của AutoAC thay cho bảng của YouTube. Có thể bật cùng Nút icon tải khi cần."), ^{ AutoACRelayoutPlayerButton(); })];
 
     // ── SponsorBlock ──
-    [items addObject:ACAction(@"Sponsor block", AutoACT(@"Tự bỏ qua, báo, loại đoạn"), @"forward.end.alt.fill", UIColor.systemGreenColor,
+    [items addObject:ACAction(@"Adblock", AutoACT(@"Tự bỏ qua, báo, loại đoạn"), @"forward.end.alt.fill", UIColor.systemGreenColor,
         AutoACT(@"Cài đặt SponsorBlock (dữ liệu từ sponsor.ajay.app): bật tự bỏ qua, báo khi bỏ qua và chọn các loại đoạn sẽ tự bỏ qua: tài trợ, tự quảng bá, nhắc tương tác, mở đầu, kết, xem trước, phần không phải nhạc, đoạn thừa."),
         ^{ AutoACDismissMenu(); AutoACShowSponsorCategories(); })];
     items.lastObject.inlineRow = YES;
@@ -807,7 +830,7 @@ NSArray<AutoACItem *> *AutoACBuildItems(void) {
         if (!i.action) return;
         if ([i.title isEqualToString:AutoACT(@"Xoá thủ công")] || [i.title isEqualToString:AutoACT(@"Đặt lại")] ||
             [i.title isEqualToString:AutoACT(@"Sao lưu")] || [i.title isEqualToString:AutoACT(@"Khôi phục")]) { i.category = AutoACT(@"Bộ nhớ"); i.inlineRow = YES; }   // xếp xen kẽ theo A-Z cùng công tắc
-        else if ([i.title isEqualToString:@"Sponsor block"]) i.category = AutoACT(@"Quảng cáo");
+        else if ([i.title isEqualToString:@"Adblock"]) i.category = AutoACT(@"Quảng cáo");
         else if ([i.title isEqualToString:AutoACT(@"Tuỳ chỉnh tab")]) i.category = AutoACT(@"Chung");
         else if ([i.title isEqualToString:AutoACT(@"Tuỳ chỉnh Player")]) i.category = AutoACT(@"Trình phát");
         else if ([downloadTitles containsObject:i.title]) i.category = AutoACT(@"Tải xuống");
@@ -824,7 +847,7 @@ static NSDictionary<NSString *, NSArray *> *AutoACCategoryStyle(void) {
         AutoACT(@"Trình phát"):  @[@"play.rectangle.fill", UIColor.systemTealColor],
         AutoACT(@"Quảng cáo"): @[@"shield.fill", UIColor.systemRedColor],
         @"Shorts":    @[@"play.square.stack.fill", UIColor.systemOrangeColor],
-        @"SponsorBlock": @[@"forward.end.alt.fill", UIColor.systemGreenColor],
+        @"Adblock": @[@"forward.end.alt.fill", UIColor.systemGreenColor],
         AutoACT(@"Tài khoản"): @[@"person.crop.circle.fill", UIColor.systemBlueColor],
         kCatPlayer:   @[@"sparkles", UIColor.systemPurpleColor],
         AutoACT(@"Tải xuống"): @[@"arrow.down.circle.fill", UIColor.systemBlueColor],
@@ -1619,7 +1642,7 @@ static UIStackView *AutoACBuildInfoPage(NSArray<AutoACItem *> *items) {
     };
     // Xếp A-Z theo tên nhóm
     NSArray<NSArray<NSString *> *> *mainFeatures = @[
-        @[AutoACCategoryDisplayName(AutoACT(@"Quảng cáo")), AutoACT(@"chặn quảng cáo, ẩn popup Premium, Sponsor block")],
+        @[AutoACCategoryDisplayName(AutoACT(@"Quảng cáo")), AutoACT(@"chặn quảng cáo, ẩn popup Premium, Adblock")],
         @[AutoACT(@"Chung"), AutoACT(@"thanh tab Glass, thêm và sắp xếp tab, ẩn hiệu ứng mở, bài đăng, Mix, Short ở trang chủ")],
         @[AutoACCategoryDisplayName(AutoACT(@"Trình phát")), AutoACT(@"tốc độ, PiP, tự thử lại khi lỗi, tắt tự động phát")],
         @[@"Shorts", AutoACT(@"ẩn nút Thích, bình luận, chia sẻ, lưu, Remix, âm thanh, thẻ tạm dừng")],
@@ -1685,7 +1708,22 @@ static UIStackView *AutoACBuildInfoPage(NSArray<AutoACItem *> *items) {
     dlBox.layoutMarginsRelativeArrangement = YES;
     dlBox.layoutMargins = UIEdgeInsetsMake(6, 0, 2, 0);
     dlBox.hidden = !(gDownloading || gDLQueue.count > 0);
+    // Nhãn mục + đường kẻ trên/dưới: khối tải không còn dính vào tiêu đề «Thông tin» và nội dung liền kề
+    UILabel *dlTitle = AutoACLabel(AutoACT(@"TẢI XUỐNG · ĐANG CHẠY / HÀNG CHỜ"), 12, UIFontWeightBold, UIColor.systemBlueColor);
+    [dlBox insertArrangedSubview:dlTitle atIndex:0];
+    UIView *(^rule)(void) = ^UIView *{
+        UIView *v = [[UIView alloc] init];
+        v.backgroundColor = [UIColor.separatorColor colorWithAlphaComponent:0.9];
+        [v.heightAnchor constraintEqualToConstant:1.0 / UIScreen.mainScreen.scale].active = YES;
+        return v;
+    };
+    UIView *ruleTop = rule(), *ruleBottom = rule();
+    dlBox.layoutMargins = UIEdgeInsetsMake(10, 0, 10, 0);
+    [dlBox insertArrangedSubview:ruleTop atIndex:0];
+    [dlBox addArrangedSubview:ruleBottom];
     [page addArrangedSubview:dlBox];
+    [page setCustomSpacing:6 afterView:infoTitle];
+    [page setCustomSpacing:12 afterView:dlBox];
     UIImageSymbolConfiguration *dlCfg = [UIImageSymbolConfiguration configurationWithPointSize:14 weight:UIImageSymbolWeightSemibold];
     void (^dlRefresh)(void) = ^{
         BOOL mux = [gDLLabel isEqualToString:AutoACT(@"Đang ghép tệp")];
@@ -2043,6 +2081,13 @@ static UIView *AutoACHeaderBar(UIButton *infoButton) {
 }
 
 static UIView *AutoACFindClass(UIView *root, NSString *name, int depth);
+void AutoACShowDownloadManager(void) {
+    if (gMenu) return;
+    UIWindow *window = AutoACKeyWindow();
+    if (!window) return;
+    gMenuOpenInfo = YES;
+    AutoACShowMenu(CGPointMake(CGRectGetMidX(window.bounds), window.safeAreaInsets.top + 60));
+}
 void AutoACShowMenu(CGPoint anchor) {
     UIWindow *window = AutoACKeyWindow();
     if (!window || gMenu) return;
@@ -2198,6 +2243,10 @@ void AutoACShowMenu(CGPoint anchor) {
 
     [window layoutIfNeeded];
     gMenuScrollView = scroll;
+    if (gMenuOpenInfo) {   // mở từ hub tải: vào thẳng trang (i)
+        gMenuOpenInfo = NO;
+        dispatch_async(dispatch_get_main_queue(), ^{ [infoButton sendActionsForControlEvents:UIControlEventTouchUpInside]; });
+    }
     if (gMenuRestoreScroll) {   // quay lại từ bảng con: đứng yên ở vị trí cũ thay vì về đầu menu
         gMenuRestoreScroll = NO;
         CGFloat maxY = MAX(0.0, scroll.contentSize.height - CGRectGetHeight(scroll.bounds));

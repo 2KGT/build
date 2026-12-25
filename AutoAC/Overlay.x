@@ -360,9 +360,9 @@ static NSArray<NSDictionary *> *AutoACOverlayCatalog(void) {
         @{@"id": @"screenlock", @"title": AutoACT(@"Khoá màn hình"), @"symbol": @"acg.lock", @"key": kPlayerScreenLockKey},
         @{@"id": @"mute", @"title": AutoACT(@"Im lặng"), @"symbol": @"acg.unmute", @"key": kPlayerMuteKey},
         @{@"id": @"share", @"title": AutoACT(@"Chia sẻ"), @"symbol": @"square.and.arrow.up", @"key": kPlayerShareBtnKey},
-        @{@"id": @"copylink", @"title": AutoACT(@"Sao chép liên kết"), @"symbol": @"link", @"key": kPlayerCopyLinkBtnKey},
-        @{@"id": @"subs", @"title": AutoACT(@"Sao chép phụ đề"), @"symbol": @"captions.bubble.fill", @"key": kPlayerSubsBtnKey},
-        @{@"id": @"sponsor", @"title": @"SponsorBlock", @"symbol": @"shield.lefthalf.filled", @"key": kPlayerSponsorBtnKey},
+        @{@"id": @"copylink", @"title": AutoACT(@"Liên kết"), @"symbol": @"link", @"key": kPlayerCopyLinkBtnKey},
+        @{@"id": @"subs", @"title": AutoACT(@"Phụ đề"), @"symbol": @"captions.bubble.fill", @"key": kPlayerSubsBtnKey},
+        @{@"id": @"sponsor", @"title": @"Adblock", @"symbol": @"shield.lefthalf.filled", @"key": kPlayerSponsorBtnKey},
     ];
 }
 
@@ -2186,7 +2186,18 @@ static void AutoACShowPlayerMenuFiltered(NSArray<NSString *> *onlyTitles) {
     [list sortUsingComparator:^NSComparisonResult(AutoACItem *a, AutoACItem *b) { return AutoACCompareVI(a.title, b.title); }];
     if (list.count == 0) return;
     NSMutableArray<NSString *> *names = [NSMutableArray array];
-    for (AutoACItem *i in list) [names addObject:i.title];
+    NSMutableArray<NSString *> *icons = [NSMutableArray array];
+    for (AutoACItem *i in list) {
+        [names addObject:i.title];
+        NSString *t = i.title;
+        NSString *sym = [t isEqualToString:AutoACT(@"Tải video")] ? @"arrow.down.circle.fill"
+                      : [t isEqualToString:AutoACT(@"Tải âm thanh")] ? @"waveform"
+                      : [t isEqualToString:AutoACT(@"Lưu ảnh bìa")] ? @"photo"
+                      : [t isEqualToString:AutoACT(@"Sao chép")] ? @"doc.on.doc"
+                      : (i.symbol.length ? i.symbol : @"circle");
+        [icons addObject:sym];
+    }
+    gSheetIcons = icons;
     AutoACPresentSheet(nil, nil, names, ^(NSInteger idx) {
         void (^action)(void) = list[idx].action;
         // chờ bảng chọn đóng hẳn rồi mới chạy, vì nhiều chức năng lại mở bảng chọn khác
@@ -3891,7 +3902,7 @@ static NSArray<NSDictionary *> *AutoACPlayerToolsForIDs(NSArray<NSString *> *ids
                 BOOL on = ![kPrefs boolForKey:kSponsorKey];
                 [kPrefs setBool:on forKey:kSponsorKey];
                 AutoACShowHub(@"shield.lefthalf.filled", on ? UIColor.systemGreenColor : UIColor.systemGrayColor,
-                              on ? AutoACT(@"Đã bật tự bỏ qua SponsorBlock") : AutoACT(@"Đã tắt tự bỏ qua SponsorBlock"), @"", 1.8);
+                              on ? AutoACT(@"Đã bật tự bỏ qua Adblock") : AutoACT(@"Đã tắt tự bỏ qua Adblock"), @"", 1.8);
             };
         }
         if (!tap) continue;

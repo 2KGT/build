@@ -6,7 +6,7 @@
 static NSArray<NSDictionary<NSString *, NSString *> *> *AutoACSponsorCategories(void) {
     return @[@{@"id": @"sponsor", @"desc": AutoACT(@"Quảng cáo trả phí trong video"), @"name": AutoACT(@"Tài trợ")},
              @{@"id": @"selfpromo", @"desc": AutoACT(@"Tự giới thiệu hàng, kênh"), @"name": AutoACT(@"Tự quảng bá")},
-             @{@"id": @"interaction", @"desc": AutoACT(@"Xin thích, đăng ký, theo dõi"), @"name": AutoACT(@"Nhắc tương tác (like, đăng ký)")},
+             @{@"id": @"interaction", @"desc": AutoACT(@"Xin thích, đăng ký, theo dõi"), @"name": AutoACT(@"Nhắc nhở tương tác")},
              @{@"id": @"intro", @"desc": AutoACT(@"Đoạn mở đầu lặp lại"), @"name": AutoACT(@"Đoạn mở đầu")},
              @{@"id": @"outro", @"desc": AutoACT(@"Màn hình kết, credit"), @"name": AutoACT(@"Đoạn kết, credit")},
              @{@"id": @"preview", @"desc": AutoACT(@"Cảnh xem trước, tóm tắt"), @"name": AutoACT(@"Xem trước, tóm tắt")},
@@ -374,7 +374,7 @@ void AutoACShowSponsorCategories(void) {
         [rows.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor],
     ]];
     CGFloat top = MIN(MAX(gLastMenuAnchor.y + 24, window.safeAreaInsets.top + 8), CGRectGetHeight(window.bounds) * 0.35);
-    AutoACShowPanel(@"Sponsor block", AutoACT(@"Tự bỏ qua, báo, loại đoạn"), scroll, top, AutoACT(@"Mặc định"), ^{
+    AutoACShowPanel(@"Adblock", AutoACT(@"Tự bỏ qua, báo, loại đoạn"), scroll, top, AutoACT(@"Mặc định"), ^{
         [kPrefs removeObjectForKey:kSponsorCatsKey];
         gSponsorVideo = nil;
         AutoACSponsorLoad(AutoACCurrentVideoID());

@@ -483,6 +483,7 @@ UIViewController *AutoACTopViewController(void) {
 NSInteger gSheetSelected = -1;   // dòng đang chọn: tô màu chữ thay cho dấu ✓
 // Nhấn giữ một dòng của bảng: đặt trước khi gọi AutoACPresentSheet (dùng một lần). Chạm thường vẫn gọi `pick`
 NSIndexSet *gSheetHoldRows = nil;
+NSArray<NSString *> *gSheetIcons = nil;   // tên SF Symbol cho từng dòng của bảng kế tiếp (dùng một lần)
 void (^gSheetHoldHandler)(NSInteger index) = nil;
 @implementation AutoACHoldTarget
 - (void)fire:(UILongPressGestureRecognizer *)g {
@@ -499,6 +500,7 @@ void AutoACPresentSheet(NSString *title, NSString *message, NSArray<NSString *> 
     gSheetSelected = -1;
     NSIndexSet *holdRows = gSheetHoldRows; void (^holdHandler)(NSInteger) = gSheetHoldHandler;
     gSheetHoldRows = nil; gSheetHoldHandler = nil;
+    NSArray<NSString *> *rowIcons = gSheetIcons; gSheetIcons = nil;
 
     UIButton *backdrop = [UIButton buttonWithType:UIButtonTypeCustom];
     backdrop.frame = window.bounds;
@@ -564,6 +566,18 @@ void AutoACPresentSheet(NSString *title, NSString *message, NSArray<NSString *> 
         UIButton *rowButton = addRow(name, (NSInteger)idx == selectedRow ? UIColor.systemBlueColor : UIColor.labelColor, (NSInteger)idx == selectedRow ? UIFontWeightBold : UIFontWeightMedium, ^{
             close(^{ if (pick) pick((NSInteger)idx); });
         });
+        NSString *iconName = idx < rowIcons.count && [rowIcons[idx] length] ? rowIcons[idx] : nil;
+        if (iconName) {   // biểu tượng ở đầu dòng, chữ căn trái ngay cạnh
+            UIImageSymbolConfiguration *ic = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:UIImageSymbolWeightSemibold];
+            UIImage *img = [UIImage systemImageNamed:iconName withConfiguration:ic];
+            if (img) {
+                [rowButton setImage:[img imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate] forState:UIControlStateNormal];
+                rowButton.tintColor = (NSInteger)idx == selectedRow ? UIColor.systemBlueColor : UIColor.labelColor;
+                rowButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeading;
+                rowButton.contentEdgeInsets = UIEdgeInsetsMake(0, 16, 0, 16);
+                rowButton.titleEdgeInsets = UIEdgeInsetsMake(0, 12, 0, -12);
+            }
+        }
         if (holdHandler && [holdRows containsIndex:idx]) {
             AutoACHoldTarget *target = [AutoACHoldTarget new];
             target.block = ^{ close(^{ holdHandler((NSInteger)idx); }); };

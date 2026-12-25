@@ -549,6 +549,169 @@ static BOOL AutoACTitleHitRejected(UIView *hit) {
 }
 @end
 
+static NSURL *AutoACOriginalImageURL(NSURL *url);
+
+// ── Ảnh bìa kênh: nhấn giữ vào ảnh bìa → xem / phóng to / lưu / chia sẻ ──
+@interface AutoACImageViewer : NSObject <UIScrollViewDelegate>
+@property (nonatomic, strong) UIImageView *imageView;
+@property (nonatomic, strong) UIView *root;
+@property (nonatomic, strong) NSURL *url;
+@property (nonatomic, strong) UIScrollView *scroll;
++ (instancetype)shared;
+@end
+static NSString *const kAutoACBannerSeen = @"banner";
+@implementation AutoACImageViewer
++ (instancetype)shared { static AutoACImageViewer *v; static dispatch_once_t o; dispatch_once(&o, ^{ v = [AutoACImageViewer new]; }); return v; }
+- (UIView *)viewForZoomingInScrollView:(UIScrollView *)s { return self.imageView; }
+- (void)close { [self.root removeFromSuperview]; self.root = nil; self.imageView = nil; self.scroll = nil; }
+- (void)doubleTap:(UITapGestureRecognizer *)g {
+    if (self.scroll.zoomScale > 1.01) [self.scroll setZoomScale:1 animated:YES];
+    else {
+        CGPoint p = [g locationInView:self.imageView];
+        CGFloat z = 3; CGSize sz = self.scroll.bounds.size;
+        [self.scroll zoomToRect:CGRectMake(p.x - sz.width / (2 * z), p.y - sz.height / (2 * z), sz.width / z, sz.height / z) animated:YES];
+    }
+}
+- (void)save {
+    UIImage *img = self.imageView.image;
+    if (!img) return;
+    NSURL *url = self.url;
+    AutoACShowHub(@"photo", UIColor.systemBlueColor, AutoACT(@"Đang lưu ảnh"), @"", 60);
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSData *data = nil;
+        if (url) { NSInteger st = 0; data = AutoACHTTP([NSURLRequest requestWithURL:AutoACOriginalImageURL(url)], &st); if (st != 200 || data.length < 500) data = nil; }
+        if (!data) data = UIImageJPEGRepresentation(img, 0.95);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [gHub removeFromSuperview];
+            AutoACPhotosAdd(^{ PHAssetCreationRequest *r = [PHAssetCreationRequest creationRequestForAsset]; [r addResourceWithType:PHAssetResourceTypePhoto data:data options:nil]; }, ^(BOOL ok) {
+                if (ok) AutoACShowHub(@"checkmark.circle.fill", UIColor.systemGreenColor, AutoACT(@"Đã lưu ảnh vào Ảnh"), @"", 2.0);
+                else AutoACShowHub(@"exclamationmark.triangle.fill", UIColor.systemOrangeColor, AutoACT(@"Không lưu được, hãy cấp quyền Ảnh"), @"", 2.8);
+            });
+        });
+    });
+}
+- (void)share:(UIButton *)b {
+    if (!self.imageView.image) return;
+    UIActivityViewController *vc = [[UIActivityViewController alloc] initWithActivityItems:@[self.imageView.image] applicationActivities:nil];
+    vc.popoverPresentationController.sourceView = b;
+    UIViewController *top = AutoACKeyWindow().rootViewController;
+    while (top.presentedViewController) top = top.presentedViewController;
+    [top presentViewController:vc animated:YES completion:nil];
+}
+@end
+
+void AutoACShowImageViewer(UIImage *image, NSURL *url) {
+    if (!image) return;
+    UIWindow *window = AutoACKeyWindow();
+    if (!window) return;
+    AutoACImageViewer *v = AutoACImageViewer.shared;
+    [v close];
+    UIView *root = [[UIView alloc] initWithFrame:window.bounds];
+    root.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    root.backgroundColor = UIColor.blackColor;
+    UIScrollView *scroll = [[UIScrollView alloc] initWithFrame:root.bounds];
+    scroll.autoresizingMask = root.autoresizingMask;
+    scroll.delegate = v; scroll.minimumZoomScale = 1; scroll.maximumZoomScale = 6;
+    scroll.showsHorizontalScrollIndicator = scroll.showsVerticalScrollIndicator = NO;
+    UIImageView *iv = [[UIImageView alloc] initWithImage:image];
+    iv.contentMode = UIViewContentModeScaleAspectFit;
+    iv.frame = scroll.bounds;
+    iv.userInteractionEnabled = YES;
+    [scroll addSubview:iv];
+    [root addSubview:scroll];
+    UITapGestureRecognizer *dt = [[UITapGestureRecognizer alloc] initWithTarget:v action:@selector(doubleTap:)];
+    dt.numberOfTapsRequired = 2;
+    [iv addGestureRecognizer:dt];
+    UIEdgeInsets safe = window.safeAreaInsets;
+    UIButton *(^pill)(NSString *, SEL, CGFloat) = ^UIButton *(NSString *sym, SEL sel, CGFloat x) {
+        UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+        UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:18 weight:UIImageSymbolWeightSemibold];
+        [b setImage:[UIImage systemImageNamed:sym withConfiguration:cfg] forState:UIControlStateNormal];
+        b.tintColor = UIColor.whiteColor;
+        b.frame = CGRectMake(x, safe.top + 10, 44, 44);
+        b.layer.cornerRadius = 22; b.clipsToBounds = YES;
+        UIView *g = AutoACMakeGlass(22);
+        g.frame = b.bounds; g.userInteractionEnabled = NO; g.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        [b insertSubview:g atIndex:0];
+        [b addTarget:v action:sel forControlEvents:UIControlEventTouchUpInside];
+        [root addSubview:b];
+        return b;
+    };
+    CGFloat w = window.bounds.size.width;
+    UIButton *close = pill(@"xmark", @selector(close), 14);
+    close.accessibilityLabel = AutoACT(@"Đóng");
+    UIButton *share = pill(@"square.and.arrow.up", @selector(share:), w - 14 - 44);
+    share.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+    UIButton *save = pill(@"square.and.arrow.down", @selector(save), w - 14 - 44 - 54);
+    save.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+    save.accessibilityLabel = AutoACT(@"Lưu vào Ảnh");
+    v.root = root; v.imageView = iv; v.scroll = scroll; v.url = url;
+    root.alpha = 0;
+    [window addSubview:root];
+    [UIView animateWithDuration:0.2 animations:^{ root.alpha = 1; }];
+}
+
+// tìm khung ảnh rộng (ảnh bìa) quanh điểm chạm
+static UIView *AutoACFindBannerIn(UIView *v, CGPoint ptInWindow, UIWindow *window, NSUInteger depth) {
+    if (depth > 6 || v.hidden || v.alpha < 0.05) return nil;
+    CGRect r = [v convertRect:v.bounds toView:window];
+    if (!CGRectContainsPoint(r, ptInWindow)) return nil;
+    if (r.size.width >= 280 && r.size.height >= 50 && r.size.width / MAX(r.size.height, 1) >= 2.2 && r.size.width / MAX(r.size.height, 1) <= 9) {
+        BOOL img = ([v isKindOfClass:UIImageView.class] && ((UIImageView *)v).image) || v.layer.contents != nil;
+        if (img) return v;
+    }
+    for (UIView *sub in v.subviews.reverseObjectEnumerator) {
+        UIView *hit = AutoACFindBannerIn(sub, ptInWindow, window, depth + 1);
+        if (hit) return hit;
+    }
+    return nil;
+}
+static UIView *AutoACBannerAt(UIView *window, CGPoint pt) {
+    UIView *hit = [window hitTest:pt withEvent:nil];
+    if (!hit || AutoACTitleHitRejected(hit)) return nil;
+    NSUInteger steps = 0;
+    for (UIView *v = hit; v && steps < 14; v = v.superview, steps++) if (AutoACClassIsWatchOrPlayer(v)) return nil;
+    steps = 0;
+    for (UIView *v = hit; v && steps < 10; v = v.superview, steps++) {
+        UIView *b = AutoACFindBannerIn(v, pt, (UIWindow *)window, 0);
+        if (b) return b;
+    }
+    return nil;
+}
+static UIImage *AutoACImageOfView(UIView *v, NSURL **urlOut) {
+    if ([v isKindOfClass:UIImageView.class] && ((UIImageView *)v).image) {
+        UIImage *im = ((UIImageView *)v).image;
+        (void)urlOut; return im;
+    }
+    id c = v.layer.contents;
+    if (c && CFGetTypeID((__bridge CFTypeRef)c) == CGImageGetTypeID()) return [UIImage imageWithCGImage:(__bridge CGImageRef)c];
+    return nil;
+}
+@interface AutoACBannerHandler : NSObject <UIGestureRecognizerDelegate>
+@end
+@implementation AutoACBannerHandler
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)o { return YES; }
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
+    if (![kPrefs boolForKey:kPostImageKey]) return NO;
+    return AutoACBannerAt(g.view, [g locationInView:g.view]) != nil;
+}
+- (void)pressed:(UILongPressGestureRecognizer *)g {
+    if (g.state != UIGestureRecognizerStateBegan) return;
+    UIView *b = AutoACBannerAt(g.view, [g locationInView:g.view]);
+    UIImage *img = b ? AutoACImageOfView(b, NULL) : nil;
+    id node = b ? AutoACNodeValue(b, @"node") : nil;
+    NSURL *url = node ? AutoACNodeValue(node, @"URL") : nil;
+    if (![url isKindOfClass:NSURL.class]) url = nil;
+    AutoACEvent(@"ảnh bìa: view=%@ ảnh=%@ url=%@", b ? NSStringFromClass(b.class) : @"-", img ? @"có" : @"không", url.absoluteString ?: @"-");
+    if (!img) return;
+    [UIImpactFeedbackGenerator.new impactOccurred];
+    AutoACShowImageViewer(img, url);
+}
+@end
+static AutoACBannerHandler *gBannerHandler;
+static char kAutoACBannerGestureKey;
+
+
 static AutoACTitleHandler *gTitleHandler;
 static AutoACCommentHandler *gCommentHandler;
 
@@ -571,9 +734,16 @@ void AutoACAttachCommentGestures(void) {
             titlePress.delegate = gTitleHandler;
             [window addGestureRecognizer:titlePress];
             objc_setAssociatedObject(window, &kAutoACTitleGestureKey, titlePress, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            if (!gBannerHandler) gBannerHandler = [AutoACBannerHandler new];
+            UILongPressGestureRecognizer *bannerPress = [[UILongPressGestureRecognizer alloc] initWithTarget:gBannerHandler action:@selector(pressed:)];
+            bannerPress.minimumPressDuration = 0.5;
+            bannerPress.delegate = gBannerHandler;
+            [window addGestureRecognizer:bannerPress];
+            objc_setAssociatedObject(window, &kAutoACBannerGestureKey, bannerPress, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
     }
 }
+
 
 // ── Ảnh bài đăng: nút lưu ở màn xem ảnh ──
 static NSURL *AutoACOriginalImageURL(NSURL *url) {

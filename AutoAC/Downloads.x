@@ -520,6 +520,7 @@ static void AutoACBeginDownloadID(NSString *videoID, BOOL audioOnly) {
             }
             gDownloading = NO;
             AutoACShowHub(@"checkmark", UIColor.systemBlueColor, AutoACT(@"Chọn chất lượng"), @"", 1.0);
+            { NSMutableArray *ics = [NSMutableArray array]; for (NSUInteger k = 0; k < names.count; k++) [ics addObject:@"film"]; gSheetIcons = ics; }
             AutoACPresentSheet(AutoACT(@"Chất lượng video"), title, names, ^(NSInteger i) {
                 gDownloading = YES;
                 AutoACRunDownload(videos[i], audio, title);
@@ -570,7 +571,13 @@ void AutoACStartDownload(BOOL audioOnly) {
         AutoACBeginDownload(audioOnly);
         return;
     }
-    AutoACPresentSheet(AutoACT(@"Lưu video vào đâu?"), nil, @[AutoACT(@"Bảng chia sẻ / Tệp"), AutoACT(@"Lưu vào Ảnh")], ^(NSInteger i) {
+    BOOL native = AutoACNativeDownloadAvailable(videoID);
+    NSMutableArray *opts = [@[AutoACT(@"Bảng chia sẻ / Tệp"), AutoACT(@"Lưu vào Ảnh")] mutableCopy];
+    NSMutableArray *ics = [@[@"square.and.arrow.up", @"photo.on.rectangle"] mutableCopy];
+    if (native) { [opts addObject:AutoACT(@"Lưu vào Đã tải xuống (YouTube)")]; [ics addObject:@"arrow.down.app.fill"]; }
+    gSheetIcons = ics;
+    AutoACPresentSheet(AutoACT(@"Lưu video vào đâu?"), nil, opts, ^(NSInteger i) {
+        if (native && i == 2) { AutoACReplayNativeDownload(); return; }
         gToPhotos = (i == 1);
         AutoACBeginDownload(NO);
     });
@@ -1007,6 +1014,7 @@ static void AutoACQueueAddID(NSString *vid, BOOL next) {
     NSMutableArray *q = [AutoACQueueLoad() mutableCopy];
     for (NSDictionary *d in [q copy]) if ([d[@"id"] isEqualToString:vid]) [q removeObject:d];
     NSDictionary *entry = @{@"id": vid, @"title": @""};
+    AutoACEvent(@"hàng chờ: thêm %@ (%@), tổng %lu", vid, next ? @"tiếp theo" : @"cuối", (unsigned long)q.count + 1);
     if (next) [q insertObject:entry atIndex:0]; else [q addObject:entry];
     AutoACQueueSave(q);
     AutoACShowHub(@"text.badge.plus", UIColor.systemGreenColor,
@@ -1065,7 +1073,7 @@ void AutoACQueueTick(id player) {
     if (duration <= 3) return;
     double time = AutoACPlayerDouble(player, @[@"currentVideoMediaTime", @"currentVideoTime"]);
     double rate = MAX(AutoACPlayerDouble(player, @[@"currentPlaybackRate", @"playbackRate", @"currentRate"]), 1.0);
-    if (time < duration * 0.5 || duration - time > 2.5 * rate) return;
+    if (time < duration * 0.5 || duration - time > 4.0 * rate) return;
     NSMutableArray *q = [AutoACQueueLoad() mutableCopy];
     NSDictionary *nextItem = nil;
     while (q.count > 0 && !nextItem) {
@@ -1076,6 +1084,7 @@ void AutoACQueueTick(id player) {
     AutoACQueueSave(q);
     if (!nextItem) return;
     gQueueFiredID = [cur copy];
+    AutoACEvent(@"hàng chờ: %@ sắp hết (%.1f/%.1fs) → phát %@, còn %lu", cur, time, duration, nextItem[@"id"], (unsigned long)q.count);
     AutoACQueueOpen(nextItem[@"id"]);
 }
 
@@ -1265,14 +1274,28 @@ static void AutoACOpenDownloadFromMenu(NSString *vid, id anchorObj) {
     });
 }
 
+// Lệnh tải gốc của YouTube: giữ lại để có thể gửi lại (cho vào "Đã tải xuống" của app) khi người dùng chọn
+static id gNativeOfflineCommand; static __weak id gNativeOfflineView, gNativeOfflineSender;
+static NSString *gNativeOfflineVID; static BOOL gNativeBypass;
+BOOL AutoACNativeDownloadAvailable(NSString *vid) { return gNativeOfflineCommand && [gNativeOfflineVID isEqualToString:vid ?: @""]; }
+void AutoACReplayNativeDownload(void) {
+    if (!gNativeOfflineCommand) { AutoACShowHub(@"exclamationmark.triangle.fill", UIColor.systemOrangeColor, AutoACT(@"Không lưu được vào Đã tải xuống"), @"", 2.6); return; }
+    gNativeBypass = YES;
+    BOOL ok = AutoACSendCommand(gNativeOfflineCommand);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ gNativeBypass = NO; });
+    AutoACEvent(@"tải: gửi lại lệnh tải gốc của YouTube → %@", ok ? @"đã gửi" : @"thất bại");
+    if (ok) AutoACShowHub(@"arrow.down.circle.fill", UIColor.systemBlueColor, AutoACT(@"Đã thêm vào Đã tải xuống của YouTube"), @"", 2.6);
+    else AutoACShowHub(@"exclamationmark.triangle.fill", UIColor.systemOrangeColor, AutoACT(@"Không lưu được vào Đã tải xuống"), @"", 2.6);
+}
 static BOOL AutoACDownloadHandleCommand(id command, id view, id sender) {
-    if (![kPrefs boolForKey:kPlayerButtonKey]) return NO;
+    if (![kPrefs boolForKey:kPlayerButtonKey] || gNativeBypass) return NO;
     NSString *dump = AutoACCommandDump(command);
     if (dump.length == 0) return NO;
     NSString *low = dump.lowercaseString;
     if ([low containsString:@"remove"] || [low containsString:@"delete"] || [low containsString:@"pause"] || [low containsString:@"resume"]) return NO;
     NSString *vid = AutoACVideoIDFromCommand(command, dump);
     if (vid.length != 11) return NO;
+    gNativeOfflineCommand = command; gNativeOfflineView = view; gNativeOfflineSender = sender; gNativeOfflineVID = [vid copy];
     AutoACOpenDownloadFromMenu(vid, [view isKindOfClass:UIView.class] ? view : sender);
     return YES;
 }
