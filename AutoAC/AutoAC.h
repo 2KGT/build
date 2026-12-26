@@ -454,11 +454,17 @@ static const CGFloat kAutoACChevronNudgeX = 4.0;   // nút (v) chế độ dọc
 static const CGFloat kAutoACColGapOffset = 10.0;   // khoảng cách giữa mép icon của hai khung kề nhau: 10pt (kính mỗi bên đệm 2pt → khe kính 6pt), dùng cho cả 4 khung
 static const CGFloat kAutoACTopRowExtraGap = 5.0;   // khe thêm giữa hàng gốc YouTube (cast, tự động phát, CC, ⚙️) và hàng Overlay trên: trước đây hai hàng dính nhau; cột trái/phải bắt đầu dưới hàng này nên tự thấp xuống theo
 
+void AutoACOpenOwnerChannel(void);
+void AutoACShowVideoInfo(void);
+void AutoACPresentTextTools(NSString *heading, NSString *text, NSString *copiedMsg, NSString *handle);
+
 @interface AutoACTitlePill : UIView
 @property (nonatomic, strong) UIVisualEffectView *glass;
 @property (nonatomic, strong) UIView *clip;
 @property (nonatomic, strong) UILabel *titleLabel, *subLabel;
 @property (nonatomic, copy) NSString *marqueeSig;
+- (void)tapped:(UITapGestureRecognizer *)g;
+- (void)pressed:(UILongPressGestureRecognizer *)g;
 @end
 
 // Đồng bộ độ mờ / ẩn của các nút với nút bánh răng để chúng tự ẩn cùng thanh điều khiển của YouTube
@@ -559,6 +565,8 @@ extern NSInteger gSheetSelected;
 extern NSIndexSet *gSheetHoldRows;
 extern NSArray<NSString *> *gSheetIcons;
 extern BOOL gSheetBoxMessage;
+extern void (^gSheetBackHandler)(void);
+void AutoACReopenDownloadMenu(void);
 void AutoACShowImageViewer(UIImage *image, NSURL *url);
 BOOL AutoACNativeDownloadAvailable(NSString *vid);
 void AutoACReplayNativeDownload(void);

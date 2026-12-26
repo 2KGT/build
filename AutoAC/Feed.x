@@ -10,6 +10,18 @@ void AutoACApplyContentRules(UIView *view) {
     AutoACAttachDownloadOverlay(view);
     NSString *ident = view.accessibilityIdentifier;
     if (ident.length == 0) return;
+    // Thanh sản phẩm / liên kết tiếp thị (Shopee, Lazada, TikTok Shop…) dưới mép video ở trang xem: ẩn khi bật "Ẩn nhãn quảng cáo trả phí"
+    if ([kPrefs boolForKey:kHidePaidPromoKey] && !(gShortsOnScreenAt > 0 && CACurrentMediaTime() - gShortsOnScreenAt < 2.5)) {
+        NSString *li = ident.lowercaseString;
+        BOOL shelfy = [li containsString:@"shopping"] || [li containsString:@"product"] || [li containsString:@"merch"] || [li containsString:@"affiliate"] || [li containsString:@"shelf"] || [li containsString:@"carousel"];
+        if (shelfy && AutoACWatchPageOnScreen()) {
+            NSString *label = view.accessibilityLabel.lowercaseString ?: @"";
+            BOOL named = [li containsString:@"shopping"] || [li containsString:@"product"] || [li containsString:@"merch"] || [li containsString:@"affiliate"];
+            BOOL brand = NO;
+            for (NSString *w in @[@"shopee", @"lazada", @"tiktok shop", @"tiktokshop", @"tiki"]) if ([label containsString:w]) { brand = YES; break; }
+            if (named || brand) { AutoACSetOwnedHidden(view, YES); AutoACEvent(@"ẩn thanh sản phẩm: %@ %@", NSStringFromClass(view.class), ident); return; }
+        }
+    }
     // Thẻ mời Premium / hộp thoại nâng cấp: nhận theo mã của view (premium_upsell, premium_promo, update_dialog, upgrade_dialog)
     if ([ident rangeOfString:@"premium" options:NSCaseInsensitiveSearch].location != NSNotFound ||
         [ident rangeOfString:@"_dialog" options:NSCaseInsensitiveSearch].location != NSNotFound ||

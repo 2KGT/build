@@ -486,6 +486,7 @@ NSIndexSet *gSheetHoldRows = nil;
 BOOL gSheetBoxMessage = NO;   // thông điệp của bảng kế tiếp nằm trong khung (bản dịch), dùng một lần
 NSArray<NSString *> *gSheetIcons = nil;   // tên SF Symbol cho từng dòng của bảng kế tiếp (dùng một lần)
 void (^gSheetHoldHandler)(NSInteger index) = nil;
+void (^gSheetBackHandler)(void) = nil;   // nếu đặt: hàng cuối tách thành «Quay lại» (xanh) + «Huỷ» (đỏ); dùng một lần
 @implementation AutoACHoldTarget
 - (void)fire:(UILongPressGestureRecognizer *)g {
     if (g.state != UIGestureRecognizerStateBegan) return;
@@ -503,6 +504,7 @@ void AutoACPresentSheet(NSString *title, NSString *message, NSArray<NSString *> 
     gSheetHoldRows = nil; gSheetHoldHandler = nil;
     NSArray<NSString *> *rowIcons = gSheetIcons; gSheetIcons = nil;
     BOOL boxMessage = gSheetBoxMessage; gSheetBoxMessage = NO;
+    void (^backHandler)(void) = gSheetBackHandler; gSheetBackHandler = nil;
 
     UIButton *backdrop = [UIButton buttonWithType:UIButtonTypeCustom];
     backdrop.frame = window.bounds;
@@ -616,6 +618,23 @@ void AutoACPresentSheet(NSString *title, NSString *message, NSArray<NSString *> 
             objc_setAssociatedObject(rowButton, &kAutoACHoldTargetKey, target, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
     }];
+    if (backHandler) {
+        UIStackView *pair = [[UIStackView alloc] init];
+        pair.axis = UILayoutConstraintAxisHorizontal; pair.spacing = 8; pair.distribution = UIStackViewDistributionFillEqually;
+        NSArray *specs = @[@[AutoACT(@"Quay lại"), UIColor.systemBlueColor], @[AutoACT(@"Huỷ"), UIColor.systemRedColor]];
+        for (NSUInteger k = 0; k < 2; k++) {
+            UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+            [b setTitle:specs[k][0] forState:UIControlStateNormal];
+            [b setTitleColor:specs[k][1] forState:UIControlStateNormal];
+            b.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+            b.backgroundColor = [(UIColor *)specs[k][1] colorWithAlphaComponent:0.14];
+            b.layer.cornerRadius = 14; b.layer.cornerCurve = kCACornerCurveContinuous;
+            [b.heightAnchor constraintEqualToConstant:46].active = YES;
+            [b addAction:[UIAction actionWithHandler:^(__kindof UIAction *a) { close(k == 0 ? backHandler : nil); }] forControlEvents:UIControlEventTouchUpInside];
+            [pair addArrangedSubview:b];
+        }
+        [stack addArrangedSubview:pair];
+    } else
     addRow(AutoACT(@"Huỷ"), UIColor.systemRedColor, UIFontWeightSemibold, ^{ close(nil); });
 
     UIScrollView *scroll = [[UIScrollView alloc] init];

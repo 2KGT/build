@@ -527,13 +527,12 @@ static void AutoACBeginDownloadID(NSString *videoID, BOOL audioOnly) {
             [choices enumerateObjectsUsingBlock:^(NSDictionary *f, NSUInteger k, BOOL *stop) {
                 double mb = [f[@"contentLength"] longLongValue] / 1048576.0;
                 double khz = [f[@"audioSampleRate"] doubleValue] / 1000.0;
-                NSString *tag = [f[@"audioQuality"] isKindOfClass:NSString.class] ? [[(NSString *)f[@"audioQuality"] stringByReplacingOccurrencesOfString:@"AUDIO_QUALITY_" withString:@""] capitalizedString] : @"";
-                [names addObject:[NSString stringWithFormat:@"M4A · %ld kbps · %.1f kHz%@ · %.1f MB%@", (long)([f[@"bitrate"] longLongValue] / 1000), khz,
-                                  tag.length ? [@" · " stringByAppendingString:tag] : @"", mb, k == 0 ? [@" · " stringByAppendingString:AutoACT(@"Tốt nhất")] : @""]];
+                [names addObject:[NSString stringWithFormat:@"M4A · %ld kbps · %.1f kHz · %.1f MB", (long)([f[@"bitrate"] longLongValue] / 1000), khz, mb]];
             }];
             dispatch_async(dispatch_get_main_queue(), ^{
                 gDownloading = NO;
                 AutoACShowHub(@"checkmark", UIColor.systemBlueColor, AutoACT(@"Chọn chất lượng"), @"", 1.0);
+                gSheetBackHandler = ^{ AutoACReopenDownloadMenu(); };
                 AutoACPresentSheet(AutoACT(@"Chọn chất lượng âm thanh"), title, names, ^(NSInteger i) {
                     gDownloading = YES;
                     AutoACRunDownload(nil, choices[i], title);
@@ -554,6 +553,7 @@ static void AutoACBeginDownloadID(NSString *videoID, BOOL audioOnly) {
             }
             gDownloading = NO;
             AutoACShowHub(@"checkmark", UIColor.systemBlueColor, AutoACT(@"Chọn chất lượng"), @"", 1.0);
+            gSheetBackHandler = ^{ AutoACReopenDownloadMenu(); };
             AutoACPresentSheet(AutoACT(@"Chất lượng video"), title, names, ^(NSInteger i) {
                 gDownloading = YES;
                 AutoACRunDownload(videos[i], audio, title);
@@ -607,6 +607,7 @@ void AutoACStartDownload(BOOL audioOnly) {
     BOOL native = AutoACNativeDownloadAvailable(videoID);
     NSMutableArray *opts = [@[AutoACT(@"Bảng chia sẻ / Tệp"), AutoACT(@"Lưu vào thư viện Ảnh")] mutableCopy];
     if (native) [opts addObject:AutoACT(@"Lưu vào thư viện YouTube")];
+    gSheetBackHandler = ^{ AutoACReopenDownloadMenu(); };
     AutoACPresentSheet(AutoACT(@"Lưu video vào đâu?"), nil, opts, ^(NSInteger i) {
         if (native && i == 2) { AutoACReplayNativeDownload(); return; }
         gToPhotos = (i == 1);
@@ -790,6 +791,7 @@ static NSArray<NSDictionary *> *AutoACFetchPlaylistItems(NSString *playlistID, N
 }
 
 // ── Dự phòng cho danh sách riêng tư: lấy mã video từ dữ liệu trang đang mở (app đã đăng nhập nên có sẵn), chỉ gồm phần đã nạp ──
+static BOOL gCollectAnyVideoID = NO;   // lượt dự phòng thứ hai: nhận mọi videoId của trang (danh sách riêng tư không có nhánh tên "Playlist")
 static void AutoACCollectPlaylistIDs(id obj, int depth, BOOL inPlaylist, NSHashTable *seen, NSInteger *budget, NSMutableArray<NSString *> *ids, NSMutableSet<NSString *> *dedupe) {
     if (!obj || depth > 14 || *budget <= 0) return;
     if ([obj isKindOfClass:NSArray.class]) {
@@ -801,7 +803,7 @@ static void AutoACCollectPlaylistIDs(id obj, int depth, BOOL inPlaylist, NSHashT
     if ([seen containsObject:obj]) return;
     [seen addObject:obj];
     (*budget)--;
-    BOOL here = inPlaylist || strstr(cn, "Playlist") != NULL;   // chỉ lấy mã video nằm trong nhánh danh sách phát, không lấy video gợi ý
+    BOOL here = inPlaylist || gCollectAnyVideoID || strstr(cn, "Playlist") != NULL;   // chỉ lấy mã video nằm trong nhánh danh sách phát, không lấy video gợi ý
     for (Class c = [obj class]; c && c != NSObject.class; c = class_getSuperclass(c)) {
         const char *n = class_getName(c);
         if (n && strncmp(n, "GPB", 3) == 0) break;
@@ -834,7 +836,7 @@ static void AutoACCollectFromController(id obj, int level, NSHashTable *seen, NS
     if (isYT && cn[2] == 'I') { AutoACCollectPlaylistIDs(obj, 0, NO, seen, budget, ids, dedupe); return; }
     if (level > 0 && !isYT && ![obj isKindOfClass:UIViewController.class]) return;
     [seen addObject:obj];
-    NSArray<NSString *> *hints = @[@"response", @"renderer", @"model", @"entries", @"sections", @"content", @"playlist", @"browse", @"watch", @"data", @"controller"];
+    NSArray<NSString *> *hints = @[@"response", @"renderer", @"model", @"entries", @"sections", @"content", @"playlist", @"browse", @"watch", @"data", @"controller", @"item", @"list", @"collection", @"section", @"source", @"feed", @"result", @"page"];
     for (Class c = [obj class]; c && c != NSObject.class && c != UIViewController.class && c != UIResponder.class; c = class_getSuperclass(c)) {
         unsigned int pc = 0;
         objc_property_t *props = class_copyPropertyList(c, &pc);
@@ -871,13 +873,21 @@ static NSArray<NSString *> *AutoACInAppPlaylistIDs(UIView *anchor) {
     AutoACPlaylistRoots(AutoACTopViewController(), 0, roots);
     if (gPlayerVC && ![roots containsObject:gPlayerVC]) [roots addObject:gPlayerVC];
     NSMutableArray<NSString *> *ids = [NSMutableArray array];
-    NSMutableSet<NSString *> *dedupe = [NSMutableSet set];
-    NSHashTable *seen = [NSHashTable hashTableWithOptions:NSPointerFunctionsObjectPointerPersonality];
-    NSInteger budget = 40000;
-    for (id root in roots) {
-        AutoACCollectFromController(root, 0, seen, &budget, ids, dedupe);
-        if (ids.count > 0) break;   // đã tìm thấy ở bộ điều khiển gần nút nhất
+    NSMutableArray<NSString *> *rootNames = [NSMutableArray array];
+    for (id root in roots) [rootNames addObject:NSStringFromClass([root class])];
+    for (int pass = 0; pass < 2 && ids.count == 0; pass++) {
+        gCollectAnyVideoID = pass == 1;
+        NSMutableSet<NSString *> *dedupe = [NSMutableSet set];
+        NSHashTable *seen = [NSHashTable hashTableWithOptions:NSPointerFunctionsObjectPointerPersonality];
+        NSInteger budget = 60000;
+        for (id root in roots) {
+            AutoACCollectFromController(root, 0, seen, &budget, ids, dedupe);
+            if (ids.count > 0) break;   // đã tìm thấy ở bộ điều khiển gần nút nhất
+        }
+        AutoACEvent(@"danh sách phát in-app lượt %d%@: %lu video", pass + 1, pass ? @" (nhận mọi videoId)" : @"", (unsigned long)ids.count);
     }
+    gCollectAnyVideoID = NO;
+    AutoACEvent(@"bộ điều khiển đã quét: %@", [rootNames componentsJoinedByString:@" > "]);
     AutoACEvent(@"Danh sách phát %@ · %@: %lu video từ %lu bộ điều khiển", @"in-app", @"", (unsigned long)ids.count, (unsigned long)roots.count);
     return ids;
 }

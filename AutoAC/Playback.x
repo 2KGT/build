@@ -318,7 +318,7 @@ static void AutoACOpenYouTubeURL(NSString *path) {
     }];
 }
 // Kênh của chủ video đang xem
-static void AutoACOpenOwnerChannel(void) {
+void AutoACOpenOwnerChannel(void) {
     AutoACWithPlayerInfo(^(NSDictionary *json, NSString *vid) {
         id details = json[@"videoDetails"];
         NSString *channel = [details isKindOfClass:NSDictionary.class] ? details[@"channelId"] : nil;
@@ -362,8 +362,19 @@ static void AutoACPresentTextToolsEx(NSString *heading, NSString *text, NSString
         else AutoACTranslateAndShow(text, NO);
     });
 }
-static void AutoACPresentTextTools(NSString *heading, NSString *text, NSString *copiedMsg, NSString *handle) {
+void AutoACPresentTextTools(NSString *heading, NSString *text, NSString *copiedMsg, NSString *handle) {
     AutoACPresentTextToolsEx(heading, text, copiedMsg, handle, YES);
+}
+
+// Thông tin video (mô tả) cho video đang xem
+void AutoACShowVideoInfo(void) {
+    AutoACWithPlayerInfo(^(NSDictionary *json, NSString *vid) {
+        id details = json[@"videoDetails"];
+        NSString *desc = [details isKindOfClass:NSDictionary.class] ? details[@"shortDescription"] : nil;
+        NSString *title = [details isKindOfClass:NSDictionary.class] ? details[@"title"] : nil;
+        if ([desc isKindOfClass:NSString.class] && desc.length) AutoACPresentTextToolsEx(AutoACT(@"Mô tả video"), desc, AutoACT(@"Đã sao chép mô tả"), nil, NO);
+        else if ([title isKindOfClass:NSString.class] && title.length) AutoACPresentTextTools(AutoACT(@"Tiêu đề video"), title, AutoACT(@"Đã sao chép tiêu đề"), nil);
+    });
 }
 
 id AutoACNodeValue(id node, NSString *name) {
@@ -509,8 +520,9 @@ static BOOL AutoACTitleHitRejected(UIView *hit) {
     NSUInteger steps = 0;
     for (UIView *v = hit; v && steps < 7; v = v.superview, steps++) {
         if ([v isKindOfClass:UIControl.class] || [v isKindOfClass:UIVisualEffectView.class]) return YES;
+        if ([v.accessibilityIdentifier containsString:@"button"]) return YES;   // nút của YouTube (Đặt câu hỏi, Báo vi phạm, Lưu…): không phải tiêu đề
         NSString *c = NSStringFromClass(v.class);
-        if ([c containsString:@"AutoAC"] || [c containsString:@"Glass"] || [c containsString:@"Scrub"] || [c containsString:@"PlayerBar"] || [c containsString:@"Slider"] || [c containsString:@"Pivot"] || [c containsString:@"Button"]) return YES;
+        if ([c containsString:@"AutoAC"] || [c containsString:@"Glass"] || [c containsString:@"Scrub"] || [c containsString:@"PlayerBar"] || [c containsString:@"Slider"] || [c containsString:@"Pivot"] || [c containsString:@"Button"] || [c containsString:@"FullscreenActions"]) return YES;
     }
     return NO;
 }
@@ -701,7 +713,7 @@ static UIView *AutoACFindBannerIn(UIView *v, CGPoint ptInWindow, UIWindow *windo
 }
 static UIView *AutoACBannerAt(UIView *window, CGPoint pt) {
     UIView *hit = [window hitTest:pt withEvent:nil];
-    if (!hit || AutoACTitleHitRejected(hit)) return nil;
+    if (!hit) return nil;
     NSUInteger steps = 0;
     for (UIView *v = hit; v && steps < 14; v = v.superview, steps++) if (AutoACClassIsWatchOrPlayer(v)) return nil;
     steps = 0;
@@ -710,6 +722,38 @@ static UIView *AutoACBannerAt(UIView *window, CGPoint pt) {
         if (b) return b;
     }
     return nil;
+}
+// Ảnh bìa / đại diện vẽ bằng CALayer.contents (khung ELM không có view con riêng): duyệt cây layer từ các view cha của điểm chạm
+static BOOL AutoACLayerLooksLikeChannelImage(CGRect r) {
+    CGFloat w = r.size.width, h = MAX(r.size.height, 1);
+    if (w >= 280 && h >= 50 && w / h >= 2.2 && w / h <= 9) return YES;
+    return w >= 56 && w <= 260 && fabs(w - h) < 2;
+}
+static void AutoACFindLayerImage(CALayer *l, CGPoint pt, CALayer *windowLayer, int depth, UIImage **out, NSMutableArray<NSString *> *cands) {
+    if (*out || depth > 8 || l.hidden || l.opacity < 0.05f) return;
+    CGRect r = [l convertRect:l.bounds toLayer:windowLayer];
+    if (!CGRectContainsPoint(r, pt)) return;
+    id c = l.contents;
+    if (c && CFGetTypeID((__bridge CFTypeRef)c) == CGImageGetTypeID()) {
+        BOOL round = l.cornerRadius >= MIN(r.size.width, r.size.height) / 2 - 1.5;
+        BOOL wide = r.size.width / MAX(r.size.height, 1) >= 2.2;
+        if (cands.count < 8) [cands addObject:[NSString stringWithFormat:@"%@ {%.0fx%.0f} r=%.0f", NSStringFromClass(l.class), r.size.width, r.size.height, l.cornerRadius]];
+        if (AutoACLayerLooksLikeChannelImage(r) && (wide || round || r.size.width >= 56)) {
+            *out = [UIImage imageWithCGImage:(__bridge CGImageRef)c];
+            return;
+        }
+    }
+    for (CALayer *s in l.sublayers.reverseObjectEnumerator) { AutoACFindLayerImage(s, pt, windowLayer, depth + 1, out, cands); if (*out) return; }
+}
+static UIImage *AutoACLayerImageAt(UIView *window, CGPoint pt, NSMutableArray<NSString *> *cands) {
+    UIView *hit = [window hitTest:pt withEvent:nil];
+    if (!hit) return nil;
+    NSUInteger steps = 0;
+    for (UIView *v = hit; v && steps < 14; v = v.superview, steps++) if (AutoACClassIsWatchOrPlayer(v)) return nil;
+    UIImage *out = nil;
+    steps = 0;
+    for (UIView *v = hit; v && steps < 10 && !out; v = v.superview, steps++) AutoACFindLayerImage(v.layer, pt, window.layer, 0, &out, cands);
+    return out;
 }
 static UIImage *AutoACImageOfView(UIView *v, NSURL **urlOut) {
     if ([v isKindOfClass:UIImageView.class] && ((UIImageView *)v).image) {
@@ -726,7 +770,9 @@ static UIImage *AutoACImageOfView(UIView *v, NSURL **urlOut) {
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)o { return YES; }
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
     if (![kPrefs boolForKey:kPostImageKey]) return NO;
-    return AutoACBannerAt(g.view, [g locationInView:g.view]) != nil;
+    CGPoint pt = [g locationInView:g.view];
+    if (AutoACBannerAt(g.view, pt)) return YES;
+    return AutoACLayerImageAt(g.view, pt, nil) != nil;
 }
 - (void)pressed:(UILongPressGestureRecognizer *)g {
     if (g.state != UIGestureRecognizerStateBegan) return;
@@ -735,7 +781,9 @@ static UIImage *AutoACImageOfView(UIView *v, NSURL **urlOut) {
     id node = b ? AutoACNodeValue(b, @"node") : nil;
     NSURL *url = node ? AutoACNodeValue(node, @"URL") : nil;
     if (![url isKindOfClass:NSURL.class]) url = nil;
-    AutoACEvent(@"ảnh bìa/đại diện: view=%@ ảnh=%@ url=%@", b ? NSStringFromClass(b.class) : @"-", img ? @"có" : @"không", url.absoluteString ?: @"-");
+    NSMutableArray<NSString *> *cands = [NSMutableArray array];
+    if (!img) img = AutoACLayerImageAt(g.view, [g locationInView:g.view], cands);
+    AutoACEvent(@"ảnh bìa/đại diện: view=%@ ảnh=%@ url=%@ layer=%@", b ? NSStringFromClass(b.class) : @"-", img ? @"có" : @"không", url.absoluteString ?: @"-", cands.count ? [cands componentsJoinedByString:@" | "] : @"-");
     if (!img) return;
     [UIImpactFeedbackGenerator.new impactOccurred];
     AutoACShowImageViewer(img, url);
@@ -877,6 +925,7 @@ void AutoACShowCopyMenu(void) {
     NSString *link = [@"https://youtu.be/" stringByAppendingString:videoID];
     // Gọn, theo thứ tự a-z: Liên kết, Mô tả, Phụ đề, Tiêu đề
     NSArray<NSString *> *top = @[AutoACT(@"Liên kết"), AutoACT(@"Mô tả"), AutoACT(@"Phụ đề"), AutoACT(@"Tiêu đề")];
+    gSheetBackHandler = ^{ AutoACReopenDownloadMenu(); };
     AutoACPresentSheet(AutoACT(@"Sao chép"), nil, top, ^(NSInteger t) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             if (t == 0) {          // Liên kết
@@ -884,12 +933,13 @@ void AutoACShowCopyMenu(void) {
                 NSMutableArray *names = [NSMutableArray arrayWithObject:AutoACT(@"Liên kết")];
                 if (hasTime) [names addObject:AutoACT(@"Liên kết tại thời điểm này")];
                 if (!hasTime) { AutoACCopyText(link, AutoACT(@"Đã sao chép liên kết")); return; }
+                gSheetBackHandler = ^{ AutoACShowCopyMenu(); };
                 AutoACPresentSheet(AutoACT(@"Liên kết"), nil, names, ^(NSInteger i) {
                     if (i == 0) AutoACCopyText(link, AutoACT(@"Đã sao chép liên kết"));
                     else AutoACCopyText([link stringByAppendingFormat:@"?t=%ld", (long)seconds], AutoACT(@"Đã sao chép liên kết"));
                 });
             } else if (t == 1) {   // Mô tả
-                gSheetHoldRows = [NSIndexSet indexSetWithIndex:1];
+                gSheetHoldRows = [NSIndexSet indexSetWithIndex:0];
                 gSheetHoldHandler = ^(NSInteger i) {
                     AutoACPickLanguage(^(NSString *code) {
                         AutoACWithPlayerInfo(^(NSDictionary *json, NSString *vid) {
@@ -899,24 +949,26 @@ void AutoACShowCopyMenu(void) {
                         });
                     });
                 };
-                AutoACPresentSheet(AutoACT(@"Mô tả"), AutoACT(@"Chạm: dịch sang ngôn ngữ thiết bị · Nhấn giữ: chọn ngôn ngữ khác"),
-                                   @[AutoACT(@"Sao chép mô tả"), AutoACT(@"Dịch mô tả")], ^(NSInteger i) {
+                gSheetBackHandler = ^{ AutoACShowCopyMenu(); };
+                AutoACPresentSheet(AutoACT(@"Mô tả"), AutoACT(@"Chạm Dịch mô tả: dịch sang ngôn ngữ thiết bị · Nhấn giữ: chọn ngôn ngữ khác"),
+                                   @[AutoACT(@"Dịch mô tả"), AutoACT(@"Sao chép mô tả")], ^(NSInteger i) {
                     AutoACWithPlayerInfo(^(NSDictionary *json, NSString *vid) {
                         NSString *d = json[@"videoDetails"][@"shortDescription"];
                         if (![d isKindOfClass:NSString.class] || d.length == 0) { AutoACShowHub(@"exclamationmark.triangle.fill", UIColor.systemOrangeColor, AutoACT(@"Không đọc được mô tả"), @"", 2.2); return; }
-                        if (i == 0) AutoACCopyText(d, AutoACT(@"Đã sao chép mô tả"));
+                        if (i == 1) AutoACCopyText(d, AutoACT(@"Đã sao chép mô tả"));
                         else AutoACTranslateAndShowTo(d, NO, nil);
                     });
                 });
             } else if (t == 2) {   // Phụ đề
-                gSheetHoldRows = [NSIndexSet indexSetWithIndex:2];
+                gSheetHoldRows = [NSIndexSet indexSetWithIndex:1];
                 gSheetHoldHandler = ^(NSInteger i) {
                     AutoACPickLanguage(^(NSString *code) { AutoACCopySubtitles(NO, AutoACSubTransCode(code)); });
                 };
-                AutoACPresentSheet(AutoACT(@"Phụ đề"), AutoACT(@"Dòng cuối: nhấn giữ để chọn ngôn ngữ dịch"),
-                                   @[AutoACT(@"Phụ đề"), AutoACT(@"Phụ đề kèm thời gian"), AutoACT(@"Phụ đề dịch theo ngôn ngữ thiết bị")], ^(NSInteger i) {
+                gSheetBackHandler = ^{ AutoACShowCopyMenu(); };
+                AutoACPresentSheet(AutoACT(@"Phụ đề"), AutoACT(@"Dòng dịch: nhấn giữ để chọn ngôn ngữ dịch"),
+                                   @[AutoACT(@"Phụ đề"), AutoACT(@"Phụ đề dịch theo ngôn ngữ thiết bị"), AutoACT(@"Phụ đề kèm thời gian")], ^(NSInteger i) {
                     if (i == 0) AutoACCopySubtitles(NO, nil);
-                    else if (i == 1) AutoACCopySubtitles(YES, nil);
+                    else if (i == 2) AutoACCopySubtitles(YES, nil);
                     else AutoACCopySubtitles(NO, AutoACTransCode());
                 });
             } else {               // Tiêu đề

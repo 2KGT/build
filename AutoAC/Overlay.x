@@ -2188,7 +2188,10 @@ void AutoACPresentOverlayEditor(void) {
 
 
 // Mở bảng chức năng; `onlyTitles` != nil thì chỉ liệt kê các mục có tên trong danh sách (dùng cho Shorts)
+static NSArray<NSString *> *gLastMenuTitles = nil;
+void AutoACReopenDownloadMenu(void);
 static void AutoACShowPlayerMenuFiltered(NSArray<NSString *> *onlyTitles) {
+    gLastMenuTitles = [onlyTitles copy];
     NSMutableArray<AutoACItem *> *list = [NSMutableArray array];
     for (AutoACItem *i in AutoACBuildItems()) {
         if (![i.category isEqualToString:AutoACT(@"Tải xuống")] || !i.action) continue;
@@ -2207,6 +2210,7 @@ static void AutoACShowPlayerMenuFiltered(NSArray<NSString *> *onlyTitles) {
     });
 }
 
+void AutoACReopenDownloadMenu(void) { AutoACShowPlayerMenuFiltered(gLastMenuTitles); }
 
 // Điểm vào duy nhất cho mọi nút tải (nút phủ lên nút gốc, nút nổi trong video, nút nổi trong Shorts):
 // xác định đúng video rồi mở cùng một bảng tải.
@@ -4176,7 +4180,9 @@ static const void *kAutoACTitleNativeKey = &kAutoACTitleNativeKey;
 @implementation AutoACTitlePill
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self = [super initWithFrame:frame])) {
-        self.userInteractionEnabled = NO;
+        self.userInteractionEnabled = YES;   // trái: vào kênh · phải: thông tin · nhấn giữ: công cụ tiêu đề
+        [self addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tapped:)]];
+        [self addGestureRecognizer:[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(pressed:)]];
         _glass = AutoACMakeGlassViewStyle(YES);
         _glass.userInteractionEnabled = NO;
         _glass.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
@@ -4196,6 +4202,16 @@ static const void *kAutoACTitleNativeKey = &kAutoACTitleNativeKey;
         [self addSubview:_subLabel];
     }
     return self;
+}
+- (void)tapped:(UITapGestureRecognizer *)g {
+    if (g.state != UIGestureRecognizerStateEnded) return;
+    CGPoint p = [g locationInView:self];
+    [[UIImpactFeedbackGenerator.alloc initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
+    if (p.x < CGRectGetWidth(self.bounds) * 0.5) AutoACOpenOwnerChannel(); else AutoACShowVideoInfo();
+}
+- (void)pressed:(UILongPressGestureRecognizer *)g {
+    if (g.state != UIGestureRecognizerStateBegan || self.titleLabel.text.length == 0) return;
+    AutoACPresentTextTools(AutoACT(@"Tiêu đề video"), self.titleLabel.text, AutoACT(@"Đã sao chép tiêu đề"), nil);
 }
 @end
 
@@ -4353,7 +4369,7 @@ static void AutoACSyncTitlePill(UIView *overlay) {
     }
     NSDictionary<NSString *, UIButton *> *toolsRow = objc_getAssociatedObject(overlay, &kAutoACToolsKey);
     for (UIButton *tb in toolsRow.allValues) if (!tb.hidden && CGRectGetMidY(tb.frame) < CGRectGetMaxY(tr) + 8) leftMost = MIN(leftMost, CGRectGetMinX(tb.frame));
-    if (leftMost < CGFLOAT_MAX) maxRight = MIN(maxRight, leftMost - 10.0);
+    if (leftMost < CGFLOAT_MAX) maxRight = leftMost - 10.0;   // sát cụm nút gốc (tự co giãn theo nội dung, tối đa tới nút đầu tiên)
     CGFloat padX = 12.0, padY = 6.0;
     CGFloat left = MAX(CGRectGetMinX(tr) - padX, overlay.safeAreaInsets.left + 2.0);
     CGFloat availText = MAX(maxRight - left - 2 * padX, 60.0);
