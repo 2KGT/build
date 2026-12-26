@@ -505,7 +505,15 @@ static UIView *AutoACTitleViewAt(UIView *window, CGPoint point) {
     UIView *hit = [window hitTest:point withEvent:nil];
     NSUInteger steps = 0;
     for (UIView *v = hit; v && steps < 20; v = v.superview, steps++) if (AutoACClassIsWatchOrPlayer(v)) return hit;
+    // Shorts: chỉ nhận đúng dòng tiêu đề của lớp phủ Short (mã eml.shorts-video-title…)
+    steps = 0;
+    for (UIView *v = hit; v && steps < 8; v = v.superview, steps++) if ([v.accessibilityIdentifier containsString:@"shorts-video-title"]) return hit;
     return nil;
+}
+static BOOL AutoACIsShortsTitleHit(UIView *hit) {
+    NSUInteger steps = 0;
+    for (UIView *v = hit; v && steps < 8; v = v.superview, steps++) if ([v.accessibilityIdentifier containsString:@"shorts-video-title"]) return YES;
+    return NO;
 }
 static NSString *AutoACNormTitle(NSString *t) {
     t = [t stringByReplacingOccurrencesOfString:@"…" withString:@""];
@@ -563,7 +571,8 @@ static BOOL AutoACTitleHitRejected(UIView *hit) {
     NSMutableArray<NSString *> *cands = [NSMutableArray array];
     NSMutableArray<NSString *> *chain = [NSMutableArray array];
     AutoACTitleCandidates(hit, cands, chain);
-    if (gAutoACKnownTitle.length && [gAutoACKnownTitleVID isEqualToString:AutoACCurrentVideoID() ?: @""]) {   // đã biết tiêu đề: mở ngay, không gọi mạng
+    BOOL shortsTitle = AutoACIsShortsTitleHit(hit);
+    if (gAutoACKnownTitle.length && !shortsTitle && [gAutoACKnownTitleVID isEqualToString:AutoACCurrentVideoID() ?: @""]) {   // đã biết tiêu đề: mở ngay, không gọi mạng
         for (NSString *c in cands) {
             NSString *n = AutoACNormTitle(c);
             if (n.length >= 4 && ([gAutoACKnownTitle hasPrefix:n] || [n hasPrefix:gAutoACKnownTitle] || [n containsString:gAutoACKnownTitle])) {
@@ -577,6 +586,7 @@ static BOOL AutoACTitleHitRejected(UIView *hit) {
         NSString *title = [details isKindOfClass:NSDictionary.class] ? details[@"title"] : nil;
         if (![title isKindOfClass:NSString.class] || title.length == 0) return;
         gAutoACKnownTitle = title; gAutoACKnownTitleVID = vid ?: @"";
+        if (shortsTitle) { AutoACPresentTextTools(AutoACT(@"Tiêu đề video"), title, AutoACT(@"Đã sao chép tiêu đề"), nil); return; }   // nhấn giữ đúng dòng tiêu đề Short
         for (NSString *c in cands) {
             NSString *n = AutoACNormTitle(c);
             if (n.length >= 4 && ([title hasPrefix:n] || [n hasPrefix:title] || [n containsString:title])) {

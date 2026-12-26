@@ -2104,14 +2104,14 @@ void AutoACShowMenu(CGPoint anchor) {
 
     CGFloat topConstant = MIN(MAX(anchor.y + 24, window.safeAreaInsets.top + 8), CGRectGetHeight(window.bounds) * 0.35);
     // Nút Xong: nếu thanh tab nổi của YouTube đang hiện thì phủ kín nó (cao hơn nó 6pt mỗi phía); không thì nằm sát đáy an toàn
-    CGFloat doneH = 54, doneTopY = CGRectGetHeight(window.bounds) - window.safeAreaInsets.bottom - 4 - doneH;
+    CGFloat doneH = 48, doneTopY = CGRectGetHeight(window.bounds) - window.safeAreaInsets.bottom - 4 - doneH;
     {
         UIView *dock = AutoACFindClass(window, @"YTFloatingPivotBarView", 12);
         if (dock && dock.window && !dock.hidden && dock.alpha > 0.5) {
             CGRect dr = [window convertRect:dock.bounds fromView:dock];
             if (CGRectGetWidth(dr) > 100 && CGRectGetMinY(dr) > CGRectGetHeight(window.bounds) * 0.5 && CGRectGetMaxY(dr) <= CGRectGetHeight(window.bounds) + 1) {
-                doneH = CGRectGetHeight(dr) + 12;
-                doneTopY = CGRectGetMinY(dr) - 6;
+                doneH = CGRectGetHeight(dr) + 6;
+                doneTopY = CGRectGetMinY(dr) - 3;
             }
         }
     }

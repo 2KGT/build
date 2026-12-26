@@ -666,7 +666,10 @@ void AutoACInstallShortsShelfHooks(void) {
             // Hàng Short và video trực tiếp KHÔNG lọc ở đây nữa: đã lọc ở mức section (AutoACFilterFeedSections).
             // Bài đăng / Mix / game chỉ lọc ở Trang chủ (bỏ phần tử ở tab khác để lại khoảng trắng).
             BOOL others = fPost || fMix || fGame || fLive;   // thẻ Premium không xử lý ở đây nữa: chỉ nhận theo mã của ô (AutoACFilterFeedCell)
-            BOOL otherScope = others && gListFilterAllowed && !(gShortsOnScreenAt > 0 && now - gShortsOnScreenAt < 2.5) && !AutoACWatchPageOnScreen();
+            // Chỉ quét mô tả ở Trang chủ / Đăng ký / tìm kiếm: ở tab Bạn, Xem sau… `description` của một phần tử có thể tốn hàng trăm ms (log đo khựng 1,2–3,5 giây ở tab Bạn)
+            NSString *tabScope = gListTabIdent;
+            BOOL scopeTabOK = (tabScope.length == 0 && !gListTabEverRead) || [tabScope isEqualToString:@"FEwhat_to_watch"] || [tabScope isEqualToString:@"FEsubscriptions"] || [tabScope hasPrefix:@"FEsearch"] || [tabScope hasPrefix:@"search"];
+            BOOL otherScope = others && scopeTabOK && gListFilterAllowed && !(gShortsOnScreenAt > 0 && now - gShortsOnScreenAt < 2.5) && !AutoACWatchPageOnScreen();
             // Lọc video AI chỉ cần ở Trang chủ / Đăng ký (và tìm kiếm, vốn thuộc tab đang chọn). Ở tab Bạn, Xem sau… không có video AI cần ẩn,
             // mà `description` của từng phần tử là việc rất nặng: báo cáo đo thấy vào tab Bạn bị treo 4,2 giây vì chạy nó cho cả trăm phần tử lịch sử / danh sách phát
             NSString *tabNow = gListTabIdent;
