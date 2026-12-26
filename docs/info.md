@@ -1,11 +1,11 @@
 # 📂 Cấu trúc hệ thống
 
-> ⏱️ Cập nhật **26/12/2026 11:01** (giờ Hà Nội) · 📁 **130** thư mục · 📄 **144898** tệp
+> ⏱️ Cập nhật **26/12/2026 15:04** (giờ Hà Nội) · 📁 **130** thư mục · 📄 **144898** tệp
 >
 > 🕸️ **[Mở đồ thị tương tác](https://2kgt.github.io/build/docs/tree.html)**
 
 ```text
-🌲 Root/  6 tệp · không đuôi .html .md
+🎄 Root/  6 tệp · không đuôi .html .md
 ├── 📁 .github/  1 tệp · .json
 │   ├── 📁 ISSUE_TEMPLATE/  3 tệp · .yml
 │   ├── 📁 scripts/  18 tệp · .py  ▸1
