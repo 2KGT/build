@@ -487,6 +487,14 @@ BOOL gSheetBoxMessage = NO;   // thông điệp của bảng kế tiếp nằm t
 NSArray<NSString *> *gSheetIcons = nil;   // tên SF Symbol cho từng dòng của bảng kế tiếp (dùng một lần)
 void (^gSheetHoldHandler)(NSInteger index) = nil;
 __weak UIView *gSheetBackdrop = nil;   // bảng chọn đang hiện (các cử chỉ nhấn giữ toàn cửa sổ phải bỏ qua)
+void (^gSheetNameEdit)(NSString *newName) = nil;   // nếu đặt cùng gSheetBoxMessage: khung nội dung chạm được để đổi tên / xoá / khôi phục; dùng một lần
+@interface AutoACTapBlock : NSObject
+@property (nonatomic, copy) void (^block)(void);
+- (void)tap:(UITapGestureRecognizer *)g;
+@end
+@implementation AutoACTapBlock
+- (void)tap:(UITapGestureRecognizer *)g { if (g.state == UIGestureRecognizerStateEnded && self.block) self.block(); }
+@end
 void (^gSheetBackHandler)(void) = nil;   // nếu đặt: hàng cuối tách thành «Quay lại» (xanh) + «Huỷ» (đỏ); dùng một lần
 @implementation AutoACHoldTarget
 - (void)fire:(UILongPressGestureRecognizer *)g {
@@ -506,6 +514,7 @@ void AutoACPresentSheet(NSString *title, NSString *message, NSArray<NSString *> 
     NSArray<NSString *> *rowIcons = gSheetIcons; gSheetIcons = nil;
     BOOL boxMessage = gSheetBoxMessage; gSheetBoxMessage = NO;
     void (^backHandler)(void) = gSheetBackHandler; gSheetBackHandler = nil;
+    void (^nameEdit)(NSString *) = gSheetNameEdit; gSheetNameEdit = nil;
 
     UIButton *backdrop = [UIButton buttonWithType:UIButtonTypeCustom];
     backdrop.frame = window.bounds;
@@ -572,6 +581,36 @@ void AutoACPresentSheet(NSString *title, NSString *message, NSArray<NSString *> 
                 [m.widthAnchor constraintEqualToAnchor:inner.frameLayoutGuide.widthAnchor constant:-28]]];
             [stack addArrangedSubview:frameView];
             [stack setCustomSpacing:10 afterView:frameView];
+            if (nameEdit) {   // chạm khung: sửa tên, xoá tên (về tên gốc) hoặc huỷ
+                NSString *original = [message copy];
+                UILabel *hint = AutoACLabel(AutoACT(@"Chạm vào khung để đổi tên tệp"), 11, UIFontWeightRegular, UIColor.secondaryLabelColor);
+                hint.textAlignment = NSTextAlignmentCenter;
+                [stack addArrangedSubview:hint];
+                [stack setCustomSpacing:10 afterView:frameView];
+                [stack setCustomSpacing:10 afterView:hint];
+                __weak UILabel *weakLabel = m;
+                AutoACTapBlock *tb = [AutoACTapBlock new];
+                tb.block = ^{
+                    UIAlertController *ac = [UIAlertController alertControllerWithTitle:AutoACT(@"Tên tệp") message:nil preferredStyle:UIAlertControllerStyleAlert];
+                    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.text = weakLabel.text; tf.clearButtonMode = UITextFieldViewModeAlways; tf.autocorrectionType = UITextAutocorrectionTypeNo; }];
+                    __weak UIAlertController *wac = ac;
+                    [ac addAction:[UIAlertAction actionWithTitle:AutoACT(@"Lưu tên") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
+                        NSString *n = [wac.textFields.firstObject.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+                        if (n.length == 0) n = original;
+                        weakLabel.text = n; nameEdit([n isEqualToString:original] ? nil : n);
+                    }]];
+                    [ac addAction:[UIAlertAction actionWithTitle:AutoACT(@"Xoá, dùng tên gốc") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *x) {
+                        weakLabel.text = original; nameEdit(nil);
+                    }]];
+                    [ac addAction:[UIAlertAction actionWithTitle:AutoACT(@"Huỷ") style:UIAlertActionStyleCancel handler:nil]];
+                    UIViewController *top = AutoACKeyWindow().rootViewController;
+                    while (top.presentedViewController) top = top.presentedViewController;
+                    [top presentViewController:ac animated:YES completion:nil];
+                };
+                UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:tb action:@selector(tap:)];
+                [frameView addGestureRecognizer:tap];
+                objc_setAssociatedObject(frameView, "acTapBlock", tb, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
         } else {
             [stack addArrangedSubview:m];
             [stack setCustomSpacing:8 afterView:m];
@@ -619,6 +658,7 @@ void AutoACPresentSheet(NSString *title, NSString *message, NSArray<NSString *> 
             objc_setAssociatedObject(rowButton, &kAutoACHoldTargetKey, target, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
     }];
+    if (stack.arrangedSubviews.count > 1) [stack setCustomSpacing:18 afterView:stack.arrangedSubviews.lastObject];   // cách hàng Quay lại / Huỷ xa hơn để khỏi nhấn nhầm
     if (backHandler) {
         UIStackView *pair = [[UIStackView alloc] init];
         pair.axis = UILayoutConstraintAxisHorizontal; pair.spacing = 8; pair.distribution = UIStackViewDistributionFillEqually;

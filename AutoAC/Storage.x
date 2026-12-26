@@ -661,8 +661,8 @@ static UIView *AutoACStatTile(NSString *label, NSString *value, NSString *sub, U
     UIScrollView *scroll = [[UIScrollView alloc] init];
     scroll.translatesAutoresizingMaskIntoConstraints = NO;
     scroll.alwaysBounceVertical = YES;
-    scroll.contentInset = UIEdgeInsetsMake(0, 0, 70, 0);
-    scroll.verticalScrollIndicatorInsets = UIEdgeInsetsMake(0, 0, 70, 0);
+    scroll.contentInset = UIEdgeInsetsMake(0, 0, 8, 0);
+    scroll.verticalScrollIndicatorInsets = UIEdgeInsetsMake(0, 0, 8, 0);
     [holder addSubview:scroll];
     UIStackView *stack = [[UIStackView alloc] init];
     stack.axis = UILayoutConstraintAxisVertical;
@@ -682,9 +682,7 @@ static UIView *AutoACStatTile(NSString *label, NSString *value, NSString *sub, U
         cc.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
         cc.baseBackgroundColor = UIColor.systemRedColor;
         cc.baseForegroundColor = UIColor.whiteColor;
-        cc.title = AutoACT(@"Đóng");
-        cc.image = [UIImage systemImageNamed:@"xmark"];
-        cc.imagePadding = 6;
+        cc.title = AutoACT(@"Đóng menu");
         closeButton.configuration = cc;
         [closeButton addAction:[UIAction actionWithHandler:^(UIAction *a) { AutoACDismissMenu(); }] forControlEvents:UIControlEventTouchUpInside];
     }
@@ -692,7 +690,6 @@ static UIView *AutoACStatTile(NSString *label, NSString *value, NSString *sub, U
     cleanButton.translatesAutoresizingMaskIntoConstraints = NO;
     [floatGlass addSubview:cleanButton];
     [floatGlass addSubview:closeButton];
-    [holder addSubview:floatGlass];
 
     NSLayoutConstraint *wish = [holder.heightAnchor constraintEqualToConstant:2000];   // muốn cao hết cỡ: khung dừng ở mép an toàn phía dưới, phần còn lại cuộn trong khung (không lơ lửng giữa màn hình)
     wish.priority = UILayoutPriorityDefaultHigh;
@@ -707,10 +704,6 @@ static UIView *AutoACStatTile(NSString *label, NSString *value, NSString *sub, U
         [stack.leadingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.leadingAnchor],
         [stack.trailingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.trailingAnchor],
         [stack.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor],
-        [floatGlass.leadingAnchor constraintEqualToAnchor:holder.leadingAnchor constant:14],
-        [floatGlass.trailingAnchor constraintEqualToAnchor:holder.trailingAnchor constant:-14],
-        [floatGlass.bottomAnchor constraintEqualToAnchor:holder.bottomAnchor constant:-2],
-        [floatGlass.heightAnchor constraintEqualToConstant:44],
         [cleanButton.topAnchor constraintEqualToAnchor:floatGlass.topAnchor],
         [cleanButton.bottomAnchor constraintEqualToAnchor:floatGlass.bottomAnchor],
         [cleanButton.leadingAnchor constraintEqualToAnchor:floatGlass.leadingAnchor],
@@ -718,7 +711,7 @@ static UIView *AutoACStatTile(NSString *label, NSString *value, NSString *sub, U
         [closeButton.bottomAnchor constraintEqualToAnchor:floatGlass.bottomAnchor],
         [closeButton.trailingAnchor constraintEqualToAnchor:floatGlass.trailingAnchor],
         [closeButton.leadingAnchor constraintEqualToAnchor:cleanButton.trailingAnchor constant:10],
-        [closeButton.widthAnchor constraintEqualToConstant:104],
+        [closeButton.widthAnchor constraintEqualToAnchor:cleanButton.widthAnchor],
     ]];
 
     __block BOOL busy = NO;
@@ -735,7 +728,6 @@ static UIView *AutoACStatTile(NSString *label, NSString *value, NSString *sub, U
             BOOL nothing = gCleanSel.count == 0;
             unsigned long long selBytes = AutoACSelectedBytes();
             cfg.title = (selBytes > 0) ? [NSString stringWithFormat:AutoACT(@"Dọn dẹp · %@"), AutoACFormatBytes(selBytes)] : AutoACT(@"Dọn dẹp");
-            cfg.image = [UIImage systemImageNamed:@"trash.fill"];
             if (nothing) cfg.baseBackgroundColor = [UIColor.systemBlueColor colorWithAlphaComponent:0.55];
         }
         cleanButton.configuration = cfg;
@@ -887,5 +879,19 @@ static UIView *AutoACStatTile(NSString *label, NSString *value, NSString *sub, U
         fill();
         AutoACRefreshStorageReportForce(YES, fill);
     });
+    // Hai nút nằm riêng dưới khung, đứng độc lập như nút Xong của menu chính
+    UIView *bd = gMenu;
+    UIView *panelCard = bd.subviews.firstObject;
+    if (bd && panelCard) {
+        [bd addSubview:floatGlass];
+        [NSLayoutConstraint activateConstraints:@[
+            [floatGlass.leadingAnchor constraintEqualToAnchor:panelCard.leadingAnchor],
+            [floatGlass.trailingAnchor constraintEqualToAnchor:panelCard.trailingAnchor],
+            [floatGlass.bottomAnchor constraintEqualToAnchor:bd.safeAreaLayoutGuide.bottomAnchor constant:-12],
+            [floatGlass.heightAnchor constraintEqualToConstant:50],
+            [panelCard.bottomAnchor constraintLessThanOrEqualToAnchor:floatGlass.topAnchor constant:-10],
+        ]];
+        [bd layoutIfNeeded];
+    }
     AutoACRefreshStorageReportForce(NO, fill);
 }

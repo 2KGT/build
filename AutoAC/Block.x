@@ -174,10 +174,24 @@ CGPoint gLastMenuAnchor;
 @implementation AutoACEdgeBackTarget
 + (instancetype)shared { static AutoACEdgeBackTarget *t; static dispatch_once_t o; dispatch_once(&o, ^{ t = [AutoACEdgeBackTarget new]; }); return t; }
 - (void)edge:(UIScreenEdgePanGestureRecognizer *)g {
-    if (g.state != UIGestureRecognizerStateEnded) return;
-    CGPoint t = [g translationInView:g.view], v = [g velocityInView:g.view];
-    UIButton *b = objc_getAssociatedObject(g, "acBack");
-    if (b && (t.x > 70 || v.x > 500)) [b sendActionsForControlEvents:UIControlEventTouchUpInside];
+    UIView *bd = g.view;
+    if (!bd) return;
+    CGFloat w = MAX(CGRectGetWidth(bd.bounds), 1);
+    CGFloat dx = MAX(0, [g translationInView:bd].x);
+    if (g.state == UIGestureRecognizerStateChanged) {   // trang đi theo ngón tay, mờ dần, không nảy
+        for (UIView *v in bd.subviews) { v.transform = CGAffineTransformMakeTranslation(dx, 0); v.alpha = 1 - 0.55 * MIN(dx / w, 1); }
+    } else if (g.state == UIGestureRecognizerStateEnded || g.state == UIGestureRecognizerStateCancelled) {
+        CGFloat vx = [g velocityInView:bd].x;
+        UIButton *b = objc_getAssociatedObject(g, "acBack");
+        BOOL commit = g.state == UIGestureRecognizerStateEnded && b && (dx > w * 0.3 || vx > 650);
+        CGFloat remain = commit ? (w - dx) : dx;
+        NSTimeInterval dur = MIN(0.28, MAX(0.12, remain / MAX(fabs(vx), 700)));
+        [UIView animateWithDuration:dur delay:0 options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction animations:^{
+            for (UIView *v in bd.subviews) { v.transform = commit ? CGAffineTransformMakeTranslation(w, 0) : CGAffineTransformIdentity; v.alpha = commit ? 0 : 1; }
+        } completion:^(BOOL f) {
+            if (commit) [b sendActionsForControlEvents:UIControlEventTouchUpInside];
+        }];
+    }
 }
 @end
  void AutoACShowPanel(NSString *titleText, NSString *subText, UIView *content, CGFloat top,

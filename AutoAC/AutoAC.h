@@ -644,6 +644,7 @@ void AutoACRefreshStorageReportForce(BOOL force, void (^done)(void));
 NSString *AutoACFormatBytes(unsigned long long bytes);
 NSString *AutoACCurrentVideoID(void);
 UIViewController *AutoACTopViewController(void);
+extern void (^gSheetNameEdit)(NSString *newName);
 void AutoACPresentSheet(NSString *title, NSString *message, NSArray<NSString *> *options, void (^pick)(NSInteger index));
 BOOL AutoACSleepActive(void);
 void AutoACSetSleepTimer(NSInteger minutes);

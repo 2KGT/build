@@ -824,8 +824,8 @@ static UIImage *AutoACImageOfView(UIView *v, NSURL **urlOut) {
     if (AutoACBannerAt(g.view, pt)) return YES;
     return AutoACLayerImageAt(g.view, pt, nil) != nil;
 }
-- (void)pressed:(UITapGestureRecognizer *)g {
-    if (g.state != UIGestureRecognizerStateRecognized) return;
+- (void)pressed:(UILongPressGestureRecognizer *)g {
+    if (g.state != UIGestureRecognizerStateBegan) return;
     UIView *b = AutoACBannerAt(g.view, [g locationInView:g.view]);
     UIImage *img = b ? AutoACImageOfView(b, NULL) : nil;
     id node = b ? AutoACNodeValue(b, @"node") : nil;
@@ -836,7 +836,15 @@ static UIImage *AutoACImageOfView(UIView *v, NSURL **urlOut) {
     AutoACEvent(@"ảnh bìa/đại diện: view=%@ ảnh=%@ url=%@ layer=%@", b ? NSStringFromClass(b.class) : @"-", img ? @"có" : @"không", url.absoluteString ?: @"-", cands.count ? [cands componentsJoinedByString:@" | "] : @"-");
     if (!img) return;
     [UIImpactFeedbackGenerator.new impactOccurred];
-    AutoACShowImageViewer(img, url);
+    NSURL *keepURL = url;
+    AutoACPresentSheet(AutoACT(@"Ảnh kênh"), @"", @[AutoACT(@"Lưu vào thư viện Ảnh"), AutoACT(@"Bảng chia sẻ / Tệp"), AutoACT(@"Xem và phóng to")], ^(NSInteger i) {
+        AutoACImageViewer *v = AutoACImageViewer.shared;
+        if (i == 2) { AutoACShowImageViewer(img, keepURL); return; }
+        if (i != 0 && i != 1) return;
+        v.imageView = [[UIImageView alloc] initWithImage:img];
+        v.url = keepURL;
+        if (i == 0) [v save]; else [v share:nil];
+    });
 }
 @end
 static AutoACBannerHandler *gBannerHandler;
@@ -866,8 +874,8 @@ void AutoACAttachCommentGestures(void) {
             [window addGestureRecognizer:titlePress];
             objc_setAssociatedObject(window, &kAutoACTitleGestureKey, titlePress, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             if (!gBannerHandler) gBannerHandler = [AutoACBannerHandler new];
-            UITapGestureRecognizer *bannerPress = [[UITapGestureRecognizer alloc] initWithTarget:gBannerHandler action:@selector(pressed:)];
-            bannerPress.cancelsTouchesInView = YES;   // chạm ảnh bìa/đại diện: mở khung xem của tweak thay cho khung gốc
+            UILongPressGestureRecognizer *bannerPress = [[UILongPressGestureRecognizer alloc] initWithTarget:gBannerHandler action:@selector(pressed:)];
+            bannerPress.minimumPressDuration = 0.5;   // chạm thường giữ nguyên hành vi YouTube; nhấn giữ mở menu ảnh
             bannerPress.delegate = gBannerHandler;
             [window addGestureRecognizer:bannerPress];
             objc_setAssociatedObject(window, &kAutoACBannerGestureKey, bannerPress, OBJC_ASSOCIATION_RETAIN_NONATOMIC);

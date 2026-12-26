@@ -134,6 +134,21 @@ static NSArray<NSDictionary *> *AutoACAudioChoices(NSDictionary *streaming) {
     }];
     return out;
 }
+// Tên chất lượng âm thanh theo bitrate: ≥192 Cao, ≥110 Tiêu chuẩn, còn lại Tiết kiệm
+static NSString *AutoACAudioTier(NSDictionary *f) {
+    long long kb = [f[@"bitrate"] longLongValue] / 1000;
+    NSString *codec = [f[@"mimeType"] lowercaseString];
+    if ([codec containsString:@"alac"] || [codec containsString:@"flac"]) return AutoACT(@"Lossless");
+    if (kb >= 192) return AutoACT(@"Cao");
+    if (kb >= 110) return AutoACT(@"Tiêu chuẩn");
+    return AutoACT(@"Tiết kiệm");
+}
+static NSString *gDLCustomName;   // tên tệp người dùng tự đặt trong bảng tải (dùng một lần cho video hiện tại)
+static BOOL gDLNameFromEdit;
+static void AutoACArmNameEdit(void) {   // bật khung tên chạm sửa được cho bảng kế tiếp
+    gSheetBoxMessage = YES;
+    gSheetNameEdit = ^(NSString *n) { gDLCustomName = n.length ? [n copy] : nil; };
+}
 static BOOL AutoACDownloadURL(NSURL *source, int64_t total, NSURL *dest, void (^progress)(int64_t bytes)) {
     NSFileManager *fm = NSFileManager.defaultManager;
     // Tải tiếp: tệp dở từ lần trước (thoát / đóng app / mất mạng) được giữ nguyên và nối tiếp từ đúng vị trí đã tải
@@ -523,6 +538,8 @@ static void AutoACBeginDownloadID(NSString *videoID, BOOL audioOnly) {
         NSDictionary *json = AutoACFetchPlayer(videoID, AutoACFetchVisitor());
         NSDictionary *streaming = json[@"streamingData"];
         NSString *title = json[@"videoDetails"][@"title"] ?: videoID;
+        if (gDLCustomName.length && !AutoACBatchHas(videoID)) title = [gDLCustomName copy];
+        NSString *origTitle = json[@"videoDetails"][@"title"] ?: videoID;
         NSDictionary *audio = AutoACBestAudio(streaming);
         NSArray<NSDictionary *> *videos = AutoACVideoChoices(streaming);
 
@@ -533,20 +550,25 @@ static void AutoACBeginDownloadID(NSString *videoID, BOOL audioOnly) {
         }
         if (audioOnly) {
             NSArray<NSDictionary *> *choices = AutoACAudioChoices(streaming);
-            if (choices.count < 2 || ![kPrefs boolForKey:kAskQualityKey] || AutoACBatchHas(videoID)) { AutoACRunDownload(nil, audio, title); return; }
+            if (choices.count < 2 || ![kPrefs boolForKey:kAskQualityKey] || AutoACBatchHas(videoID)) { NSString *fn = gDLCustomName.length ? gDLCustomName : origTitle; gDLCustomName = nil; AutoACRunDownload(nil, audio, fn); return; }
             NSMutableArray<NSString *> *names = [NSMutableArray array];
-            [choices enumerateObjectsUsingBlock:^(NSDictionary *f, NSUInteger k, BOOL *stop) {
+            NSCountedSet *tiers = [NSCountedSet set];
+            for (NSDictionary *f in choices) [tiers addObject:AutoACAudioTier(f)];
+            for (NSDictionary *f in choices) {
+                NSString *tier = AutoACAudioTier(f);
+                if ([tiers countForObject:tier] <= 1) { [names addObject:tier]; continue; }   // trùng tên mức: kèm thông số để phân biệt
                 double mb = [f[@"contentLength"] longLongValue] / 1048576.0;
-                double khz = [f[@"audioSampleRate"] doubleValue] / 1000.0;
-                [names addObject:[NSString stringWithFormat:@"M4A · %ld kbps · %.1f kHz · %.1f MB", (long)([f[@"bitrate"] longLongValue] / 1000), khz, mb]];
-            }];
+                [names addObject:[NSString stringWithFormat:@"%@ · %ld kbps · %.1f kHz · M4A · %.1f MB", tier, (long)([f[@"bitrate"] longLongValue] / 1000), [f[@"audioSampleRate"] doubleValue] / 1000.0, mb]];
+            }
             dispatch_async(dispatch_get_main_queue(), ^{
                 gDownloading = NO;
                 AutoACShowHub(@"checkmark", UIColor.systemBlueColor, AutoACT(@"Chọn chất lượng"), @"", 1.0);
                 gSheetBackHandler = ^{ AutoACReopenDownloadMenu(); };
+                AutoACArmNameEdit();
                 AutoACPresentSheet(AutoACT(@"Chọn chất lượng âm thanh"), title, names, ^(NSInteger i) {
                     gDownloading = YES;
-                    AutoACRunDownload(nil, choices[i], title);
+                    NSString *finalName = gDLCustomName.length ? gDLCustomName : origTitle; gDLCustomName = nil;
+                    AutoACRunDownload(nil, choices[i], finalName);
                 });
             });
             return;
@@ -554,7 +576,8 @@ static void AutoACBeginDownloadID(NSString *videoID, BOOL audioOnly) {
 
         dispatch_async(dispatch_get_main_queue(), ^{
             if (![kPrefs boolForKey:kAskQualityKey] || AutoACBatchHas(videoID)) {   // đợt danh sách phát: luôn lấy chất lượng cao nhất, không hỏi từng video
-                AutoACRunDownload(videos.firstObject, audio, title);
+                NSString *fn = gDLCustomName.length ? gDLCustomName : origTitle; gDLCustomName = nil;
+                AutoACRunDownload(videos.firstObject, audio, fn);
                 return;
             }
             NSMutableArray<NSString *> *names = [NSMutableArray array];
@@ -565,9 +588,11 @@ static void AutoACBeginDownloadID(NSString *videoID, BOOL audioOnly) {
             gDownloading = NO;
             AutoACShowHub(@"checkmark", UIColor.systemBlueColor, AutoACT(@"Chọn chất lượng"), @"", 1.0);
             gSheetBackHandler = ^{ AutoACReopenDownloadMenu(); };
+            AutoACArmNameEdit();
             AutoACPresentSheet(AutoACT(@"Chất lượng video"), title, names, ^(NSInteger i) {
                 gDownloading = YES;
-                AutoACRunDownload(videos[i], audio, title);
+                NSString *finalName = gDLCustomName.length ? gDLCustomName : origTitle; gDLCustomName = nil;
+                AutoACRunDownload(videos[i], audio, finalName);
             });
         });
     });
@@ -611,6 +636,7 @@ void AutoACStartDownload(BOOL audioOnly) {
         return;
     }
     gToPhotos = NO;
+    gDLCustomName = nil;
     if (audioOnly || ![kPrefs boolForKey:kAskDestKey]) {
         AutoACBeginDownload(audioOnly);
         return;
@@ -618,11 +644,17 @@ void AutoACStartDownload(BOOL audioOnly) {
     BOOL native = AutoACNativeDownloadAvailable(videoID);
     NSMutableArray *opts = [@[AutoACT(@"Bảng chia sẻ / Tệp"), AutoACT(@"Lưu vào thư viện Ảnh")] mutableCopy];
     if (native) [opts addObject:AutoACT(@"Lưu vào thư viện YouTube")];
-    gSheetBackHandler = ^{ AutoACReopenDownloadMenu(); };
-    AutoACPresentSheet(AutoACT(@"Lưu video vào đâu?"), nil, opts, ^(NSInteger i) {
-        if (native && i == 2) { AutoACReplayNativeDownload(); return; }
-        gToPhotos = (i == 1);
-        AutoACBeginDownload(NO);
+    // Lấy tên video để hiện trong khung tên tệp (chạm để đổi tên)
+    AutoACWithPlayerInfo(^(NSDictionary *json, NSString *vid) {
+        id details = json[@"videoDetails"];
+        NSString *t = [details isKindOfClass:NSDictionary.class] && [details[@"title"] isKindOfClass:NSString.class] ? details[@"title"] : nil;
+        gSheetBackHandler = ^{ AutoACReopenDownloadMenu(); };
+        if (t.length) AutoACArmNameEdit();
+        AutoACPresentSheet(AutoACT(@"Lưu video vào đâu?"), t, opts, ^(NSInteger i) {
+            if (native && i == 2) { AutoACReplayNativeDownload(); return; }
+            gToPhotos = (i == 1);
+            AutoACBeginDownload(NO);
+        });
     });
 }
 
@@ -1455,7 +1487,10 @@ void AutoACInstallMenuQueueHook(void) {
                         for (id a in (NSArray *)result) { NSString *t = AutoACActionTitle(a); if (t.length > 28) t = [t substringToIndex:28]; [ts addObject:t ?: @""]; if (ts.count >= 10) break; }
                         AutoACEvent(AutoACT(@"Menu …: %lu mục [%@] · mục nhận ra %@"), (unsigned long)[(NSArray *)result count], [ts componentsJoinedByString:@" | "], any ? AutoACT(@"có") : AutoACT(@"không"));
                     }
-                    if (!any) return result;
+                    BOOL hasDLWord = NO;
+                    for (id a in (NSArray *)result) { NSString *lt = AutoACActionTitle(a).lowercaseString; if ([lt containsString:@"tải xuống"] || [lt containsString:@"download"] || [lt containsString:@"đã tải"]) { hasDLWord = YES; break; } }
+                    BOOL injectDL = dlOn && !hasDLWord;   // YouTube ẩn mục Tải xuống ở một số video: tự thêm mục của AutoAC
+                    if (!any && !injectDL) return result;
                     NSString *vid = nil;
                     NSHashTable *seen = [NSHashTable weakObjectsHashTable];
                     NSInteger budget = 600;
@@ -1484,6 +1519,14 @@ void AutoACInstallMenuQueueHook(void) {
                             if (replacement) lastQueueIdx = (NSInteger)i;
                         }
                         if (replacement) actions[i] = replacement;
+                    }
+                    if (injectDL && actions.count) {
+                        id dlItem = AutoACMakeSheetAction(actions[0], AutoACT(@"Tải xuống"), ^(id action) { AutoACOpenDownloadFromMenu(captured, view); });
+                        if (dlItem) {
+                            NSUInteger at = lastQueueIdx >= 0 ? (NSUInteger)lastQueueIdx + 1 : MIN((NSUInteger)1, actions.count);
+                            [actions insertObject:dlItem atIndex:at];
+                            AutoACEvent(@"Menu …: YouTube không có mục Tải xuống, đã thêm mục của AutoAC");
+                        }
                     }
                     if (lastQueueIdx >= 0) {
                         id viewItem = AutoACMakeSheetAction(actions[lastQueueIdx], AutoACT(@"Danh sách chờ"), ^(id action) { AutoACQueueShow(); });
