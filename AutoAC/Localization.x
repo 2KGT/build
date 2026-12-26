@@ -813,6 +813,7 @@ NSDictionary<NSString *, NSString *> *AutoACEnglishTable(void) {
         @"Dọn được": @"Can free",
         @"Khác": @"Other",
         @"Dọn dẹp ngay · %@": @"Clean now · %@",
+        @"Dọn dẹp · %@": @"Clean · %@",
         @"dữ liệu YouTube trên máy · bản cài app %@ (không tính)": @"YouTube data on this device · installed app %@ (not counted)",
         @"Đang dọn…": @"Cleaning…",
         @"dọn được": @"cleanable",

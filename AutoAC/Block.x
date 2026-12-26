@@ -168,6 +168,18 @@ void AutoACSponsorEvaluate(id player, double time) {
 CGPoint gLastMenuAnchor;
 // ── Khung bảng phụ dùng chung (Sponsor block, Tuỳ chỉnh tab): nút quay lại tròn kính, tiêu đề cân giữa,
 //    nút Mặc định là icon bên phải đầu khung ──
+@interface AutoACEdgeBackTarget : NSObject
++ (instancetype)shared;
+@end
+@implementation AutoACEdgeBackTarget
++ (instancetype)shared { static AutoACEdgeBackTarget *t; static dispatch_once_t o; dispatch_once(&o, ^{ t = [AutoACEdgeBackTarget new]; }); return t; }
+- (void)edge:(UIScreenEdgePanGestureRecognizer *)g {
+    if (g.state != UIGestureRecognizerStateEnded) return;
+    CGPoint t = [g translationInView:g.view], v = [g velocityInView:g.view];
+    UIButton *b = objc_getAssociatedObject(g, "acBack");
+    if (b && (t.x > 70 || v.x > 500)) [b sendActionsForControlEvents:UIControlEventTouchUpInside];
+}
+@end
  void AutoACShowPanel(NSString *titleText, NSString *subText, UIView *content, CGFloat top,
                             NSString *resetTitle, void (^reset)(void)) {
     UIWindow *window = AutoACKeyWindow();
@@ -215,6 +227,13 @@ CGPoint gLastMenuAnchor;
         } completion:^(BOOL finished) { [old removeFromSuperview]; }];
     }] forControlEvents:UIControlEventTouchUpInside];
     [backGlass.contentView addSubview:back];
+    // Vuốt từ mép trái sang phải để quay lại, giống iPhone
+    {
+        UIScreenEdgePanGestureRecognizer *edge = [[UIScreenEdgePanGestureRecognizer alloc] initWithTarget:AutoACEdgeBackTarget.shared action:@selector(edge:)];
+        edge.edges = UIRectEdgeLeft;
+        objc_setAssociatedObject(edge, "acBack", back, OBJC_ASSOCIATION_ASSIGN);
+        [backdrop addGestureRecognizer:edge];
+    }
     UILabel *title = AutoACLabel(titleText, 17, UIFontWeightBold, UIColor.labelColor);
     title.translatesAutoresizingMaskIntoConstraints = NO;
     title.textAlignment = NSTextAlignmentCenter;

@@ -673,11 +673,25 @@ static UIView *AutoACStatTile(NSString *label, NSString *value, NSString *sub, U
     [scroll addSubview:stack];
 
     // Nút nổi ở đáy
-    UIVisualEffectView *floatGlass = AutoACMakeGlass(25);
+    UIView *floatGlass = [[UIView alloc] init];   // hai nút nhỏ cạnh nhau: Dọn dẹp (xanh) + Đóng (đỏ)
     floatGlass.translatesAutoresizingMaskIntoConstraints = NO;
+    UIButton *closeButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    closeButton.translatesAutoresizingMaskIntoConstraints = NO;
+    {
+        UIButtonConfiguration *cc = [UIButtonConfiguration filledButtonConfiguration];
+        cc.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+        cc.baseBackgroundColor = UIColor.systemRedColor;
+        cc.baseForegroundColor = UIColor.whiteColor;
+        cc.title = AutoACT(@"Đóng");
+        cc.image = [UIImage systemImageNamed:@"xmark"];
+        cc.imagePadding = 6;
+        closeButton.configuration = cc;
+        [closeButton addAction:[UIAction actionWithHandler:^(UIAction *a) { AutoACDismissMenu(); }] forControlEvents:UIControlEventTouchUpInside];
+    }
     UIButton *cleanButton = [UIButton buttonWithType:UIButtonTypeSystem];
     cleanButton.translatesAutoresizingMaskIntoConstraints = NO;
-    [floatGlass.contentView addSubview:cleanButton];
+    [floatGlass addSubview:cleanButton];
+    [floatGlass addSubview:closeButton];
     [holder addSubview:floatGlass];
 
     NSLayoutConstraint *wish = [holder.heightAnchor constraintEqualToConstant:2000];   // muốn cao hết cỡ: khung dừng ở mép an toàn phía dưới, phần còn lại cuộn trong khung (không lơ lửng giữa màn hình)
@@ -696,11 +710,15 @@ static UIView *AutoACStatTile(NSString *label, NSString *value, NSString *sub, U
         [floatGlass.leadingAnchor constraintEqualToAnchor:holder.leadingAnchor constant:14],
         [floatGlass.trailingAnchor constraintEqualToAnchor:holder.trailingAnchor constant:-14],
         [floatGlass.bottomAnchor constraintEqualToAnchor:holder.bottomAnchor constant:-2],
-        [floatGlass.heightAnchor constraintEqualToConstant:50],
-        [cleanButton.topAnchor constraintEqualToAnchor:floatGlass.contentView.topAnchor],
-        [cleanButton.bottomAnchor constraintEqualToAnchor:floatGlass.contentView.bottomAnchor],
-        [cleanButton.leadingAnchor constraintEqualToAnchor:floatGlass.contentView.leadingAnchor],
-        [cleanButton.trailingAnchor constraintEqualToAnchor:floatGlass.contentView.trailingAnchor],
+        [floatGlass.heightAnchor constraintEqualToConstant:44],
+        [cleanButton.topAnchor constraintEqualToAnchor:floatGlass.topAnchor],
+        [cleanButton.bottomAnchor constraintEqualToAnchor:floatGlass.bottomAnchor],
+        [cleanButton.leadingAnchor constraintEqualToAnchor:floatGlass.leadingAnchor],
+        [closeButton.topAnchor constraintEqualToAnchor:floatGlass.topAnchor],
+        [closeButton.bottomAnchor constraintEqualToAnchor:floatGlass.bottomAnchor],
+        [closeButton.trailingAnchor constraintEqualToAnchor:floatGlass.trailingAnchor],
+        [closeButton.leadingAnchor constraintEqualToAnchor:cleanButton.trailingAnchor constant:10],
+        [closeButton.widthAnchor constraintEqualToConstant:104],
     ]];
 
     __block BOOL busy = NO;
@@ -716,7 +734,7 @@ static UIView *AutoACStatTile(NSString *label, NSString *value, NSString *sub, U
         } else {
             BOOL nothing = gCleanSel.count == 0;
             unsigned long long selBytes = AutoACSelectedBytes();
-            cfg.title = (selBytes > 0) ? [NSString stringWithFormat:AutoACT(@"Dọn dẹp ngay · %@"), AutoACFormatBytes(selBytes)] : AutoACT(@"Dọn dẹp ngay");
+            cfg.title = (selBytes > 0) ? [NSString stringWithFormat:AutoACT(@"Dọn dẹp · %@"), AutoACFormatBytes(selBytes)] : AutoACT(@"Dọn dẹp");
             cfg.image = [UIImage systemImageNamed:@"trash.fill"];
             if (nothing) cfg.baseBackgroundColor = [UIColor.systemBlueColor colorWithAlphaComponent:0.55];
         }

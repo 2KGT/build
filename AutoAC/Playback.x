@@ -606,7 +606,7 @@ static BOOL AutoACTitleHitRejected(UIView *hit) {
 static NSURL *AutoACOriginalImageURL(NSURL *url);
 
 // ── Ảnh bìa kênh: nhấn giữ vào ảnh bìa → xem / phóng to / lưu / chia sẻ ──
-@interface AutoACImageViewer : NSObject <UIScrollViewDelegate>
+@interface AutoACImageViewer : NSObject <UIScrollViewDelegate, UIGestureRecognizerDelegate>
 @property (nonatomic, strong) UIImageView *imageView;
 @property (nonatomic, strong) UIView *root;
 @property (nonatomic, strong) NSURL *url;
@@ -617,7 +617,39 @@ static NSString *const kAutoACBannerSeen = @"banner";
 @implementation AutoACImageViewer
 + (instancetype)shared { static AutoACImageViewer *v; static dispatch_once_t o; dispatch_once(&o, ^{ v = [AutoACImageViewer new]; }); return v; }
 - (UIView *)viewForZoomingInScrollView:(UIScrollView *)s { return self.imageView; }
-- (void)close { [self.root removeFromSuperview]; self.root = nil; self.imageView = nil; self.scroll = nil; }
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
+    if (![g isKindOfClass:UIPanGestureRecognizer.class]) return YES;
+    if (self.scroll.zoomScale > 1.01) return NO;
+    CGPoint v = [(UIPanGestureRecognizer *)g velocityInView:g.view];
+    return v.y > 0 && fabs(v.y) > fabs(v.x);   // chỉ vuốt xuống
+}
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)o { return NO; }
+- (void)pan:(UIPanGestureRecognizer *)g {
+    UIView *root = self.root;
+    if (!root) return;
+    CGFloat dy = MAX(0, [g translationInView:root].y);
+    UIView *content = self.scroll;
+    if (g.state == UIGestureRecognizerStateChanged) {
+        content.transform = CGAffineTransformMakeTranslation(0, dy);
+        root.backgroundColor = [UIColor colorWithWhite:0 alpha:MAX(0.2, 1 - dy / 400.0)];
+        for (UIView *b in root.subviews) if (b != self.scroll) b.alpha = MAX(0, 1 - dy / 150.0);
+    } else if (g.state == UIGestureRecognizerStateEnded || g.state == UIGestureRecognizerStateCancelled) {
+        CGFloat vy = [g velocityInView:root].y;
+        if (g.state == UIGestureRecognizerStateEnded && (dy > 120 || vy > 900)) {
+            [UIView animateWithDuration:0.2 animations:^{
+                content.transform = CGAffineTransformMakeTranslation(0, root.bounds.size.height);
+                root.backgroundColor = UIColor.clearColor; root.alpha = 0;
+            } completion:^(BOOL f) { [self close]; }];
+        } else {
+            [UIView animateWithDuration:0.25 delay:0 usingSpringWithDamping:0.85 initialSpringVelocity:0 options:0 animations:^{
+                content.transform = CGAffineTransformIdentity;
+                root.backgroundColor = UIColor.blackColor;
+                for (UIView *b in root.subviews) b.alpha = 1;
+            } completion:nil];
+        }
+    }
+}
+- (void)close { self.scroll.transform = CGAffineTransformIdentity; [self.root removeFromSuperview]; self.root = nil; self.imageView = nil; self.scroll = nil; }
 - (void)doubleTap:(UITapGestureRecognizer *)g {
     if (self.scroll.zoomScale > 1.01) [self.scroll setZoomScale:1 animated:YES];
     else {
@@ -676,28 +708,31 @@ void AutoACShowImageViewer(UIImage *image, NSURL *url) {
     UITapGestureRecognizer *dt = [[UITapGestureRecognizer alloc] initWithTarget:v action:@selector(doubleTap:)];
     dt.numberOfTapsRequired = 2;
     [iv addGestureRecognizer:dt];
+    UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:v action:@selector(pan:)];
+    pan.delegate = v;
+    [root addGestureRecognizer:pan];
     UIEdgeInsets safe = window.safeAreaInsets;
-    UIButton *(^pill)(NSString *, SEL, CGFloat) = ^UIButton *(NSString *sym, SEL sel, CGFloat x) {
+    UIButton *(^pill)(NSString *, SEL, CGFloat, CGFloat) = ^UIButton *(NSString *sym, SEL sel, CGFloat x, CGFloat y) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
         UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:18 weight:UIImageSymbolWeightSemibold];
         [b setImage:[UIImage systemImageNamed:sym withConfiguration:cfg] forState:UIControlStateNormal];
         b.tintColor = UIColor.whiteColor;
-        b.frame = CGRectMake(x, safe.top + 10, 44, 44);
+        b.frame = CGRectMake(x, y, 44, 44);
         b.layer.cornerRadius = 22; b.clipsToBounds = YES;
-        UIView *g = AutoACMakeGlass(22);
-        g.frame = b.bounds; g.userInteractionEnabled = NO; g.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-        [b insertSubview:g atIndex:0];
+        b.backgroundColor = [UIColor colorWithWhite:0.16 alpha:0.92];   // nền đặc, không nhoè
+        b.layer.borderWidth = 0.5; b.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.22].CGColor;
         [b addTarget:v action:sel forControlEvents:UIControlEventTouchUpInside];
         [root addSubview:b];
         return b;
     };
     CGFloat w = window.bounds.size.width;
-    UIButton *close = pill(@"xmark", @selector(close), 14);
+    CGFloat h = window.bounds.size.height, by = h - safe.bottom - 14 - 44;
+    UIButton *close = pill(@"xmark", @selector(close), 14, safe.top + 10);
     close.accessibilityLabel = AutoACT(@"Đóng");
-    UIButton *share = pill(@"square.and.arrow.up", @selector(share:), w - 14 - 44);
-    share.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
-    UIButton *save = pill(@"square.and.arrow.down", @selector(save), w - 14 - 44 - 54);
-    save.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+    UIButton *save = pill(@"square.and.arrow.down", @selector(save), 20, by);   // góc dưới trái
+    save.autoresizingMask = UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleRightMargin;
+    UIButton *share = pill(@"square.and.arrow.up", @selector(share:), w - 20 - 44, by);   // góc dưới phải
+    share.autoresizingMask = UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleLeftMargin;
     save.accessibilityLabel = AutoACT(@"Lưu vào Ảnh");
     v.root = root; v.imageView = iv; v.scroll = scroll; v.url = url;
     root.alpha = 0;
@@ -789,8 +824,8 @@ static UIImage *AutoACImageOfView(UIView *v, NSURL **urlOut) {
     if (AutoACBannerAt(g.view, pt)) return YES;
     return AutoACLayerImageAt(g.view, pt, nil) != nil;
 }
-- (void)pressed:(UILongPressGestureRecognizer *)g {
-    if (g.state != UIGestureRecognizerStateBegan) return;
+- (void)pressed:(UITapGestureRecognizer *)g {
+    if (g.state != UIGestureRecognizerStateRecognized) return;
     UIView *b = AutoACBannerAt(g.view, [g locationInView:g.view]);
     UIImage *img = b ? AutoACImageOfView(b, NULL) : nil;
     id node = b ? AutoACNodeValue(b, @"node") : nil;
@@ -831,8 +866,8 @@ void AutoACAttachCommentGestures(void) {
             [window addGestureRecognizer:titlePress];
             objc_setAssociatedObject(window, &kAutoACTitleGestureKey, titlePress, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             if (!gBannerHandler) gBannerHandler = [AutoACBannerHandler new];
-            UILongPressGestureRecognizer *bannerPress = [[UILongPressGestureRecognizer alloc] initWithTarget:gBannerHandler action:@selector(pressed:)];
-            bannerPress.minimumPressDuration = 0.5;
+            UITapGestureRecognizer *bannerPress = [[UITapGestureRecognizer alloc] initWithTarget:gBannerHandler action:@selector(pressed:)];
+            bannerPress.cancelsTouchesInView = YES;   // chạm ảnh bìa/đại diện: mở khung xem của tweak thay cho khung gốc
             bannerPress.delegate = gBannerHandler;
             [window addGestureRecognizer:bannerPress];
             objc_setAssociatedObject(window, &kAutoACBannerGestureKey, bannerPress, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
