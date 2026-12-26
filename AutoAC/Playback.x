@@ -230,8 +230,16 @@ static void AutoACTranslateTo(NSString *text, NSString *lang, void (^done)(NSStr
             NSInteger status = 0;
             static NSString *const kUA = @"Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
             // Nhiều đường dịch: bị giới hạn tần suất (HTTP 429) ở đường này thì thử đường kế
-            for (int route = 0; route < 3 && out.length == before; route++) {
-                if (route > 0) [NSThread sleepForTimeInterval:0.4];
+            // Đường đã thành công lần trước được thử đầu tiên; đường vừa bị 429 nghỉ 90 giây (trước đây luôn thử đường 0 trước nên mỗi lần dịch đều mất một vòng thất bại)
+            static int preferred = 0; static CFTimeInterval badUntil[3];
+            int order[3]; int n = 0; int used = -1;
+            CFTimeInterval nowT = CACurrentMediaTime();
+            order[n++] = preferred;
+            for (int r = 0; r < 3; r++) if (r != preferred) order[n++] = r;
+            for (int k = 0; k < 3 && out.length == before; k++) {
+                int route = order[k]; used = route;
+                if (k > 0 && badUntil[route] > nowT && k < 2) continue;   // đường đang nghỉ: bỏ qua trừ khi là đường cuối cùng
+                if (k > 0) [NSThread sleepForTimeInterval:0.3];
                 NSMutableURLRequest *req = nil;
                 if (route == 0) {
                     req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[@"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&dt=t&tl=" stringByAppendingString:target]]];
@@ -253,7 +261,7 @@ static void AutoACTranslateTo(NSString *text, NSString *lang, void (^done)(NSStr
                 req.timeoutInterval = 20;
                 NSData *data = AutoACHTTP(req, &status);
                 id obj = (status == 200 && data.length) ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
-                if (!obj) { AutoACLog(@"thông báo", @"dịch: đường %d HTTP %ld", route, (long)status); continue; }
+                if (!obj) { AutoACLog(@"thông báo", @"dịch: đường %d HTTP %ld", route, (long)status); if (status == 429) badUntil[route] = CACurrentMediaTime() + 90; continue; }
                 if ([obj isKindOfClass:NSDictionary.class]) {           // dict-chrome-ex: {"sentences":[{"trans":…}]}
                     for (NSDictionary *sn in obj[@"sentences"]) {
                         if ([sn isKindOfClass:NSDictionary.class] && [sn[@"trans"] isKindOfClass:NSString.class]) [out appendString:sn[@"trans"]];
@@ -270,6 +278,7 @@ static void AutoACTranslateTo(NSString *text, NSString *lang, void (^done)(NSStr
                     }
                 }
             }
+            if (out.length > before && used >= 0) preferred = used;
             if (out.length == before) {
                 AutoACLog(@"thông báo", @"dịch lỗi mọi đường: HTTP cuối %ld · đoạn %lu ký tự", (long)status, (unsigned long)chunk.length);
                 failed = YES; break;

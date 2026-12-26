@@ -552,6 +552,9 @@ static NSArray *AutoACFilterFeedSections(id receiver, NSArray *sections) {
     if (!hideShorts && !hideLive && !hideGames && !hideAI) return sections;
     if (hideAI) AutoACAIListRefreshIfNeeded();
     NSString *bid = AutoACFeedBrowseID(receiver);
+    // Chỉ lọc ở Trang chủ / Đăng ký (mã rõ ràng) — mọi mã trang khác (Bạn, Xem sau, danh sách phát, tải xuống, trang kênh…) giữ nguyên, khỏi tốn thời gian quét dữ liệu thô
+    if (bid.length && ![bid hasPrefix:@"FEwhat_to_watch"] && ![bid hasPrefix:@"FEsubscriptions"] && ![bid isEqualToString:@"UNKNOWN"] && ![bid hasPrefix:@"FEsearch"] && ![bid hasPrefix:@"search"]) return sections;
+    CFTimeInterval secT0 = CACurrentMediaTime();
     // Lịch sử, thư viện và mọi trang kênh (kể cả tab Trực tiếp của YouTube, tab Shorts của kênh): giữ nguyên toàn bộ
     if ([@[@"FEhistory", @"FElibrary", @"FEplaylist_aggregation"] containsObject:bid ?: @""]) return sections;
     if ([bid hasPrefix:@"VL"] || [bid hasPrefix:@"FEdownloads"] || [bid hasPrefix:@"FEplaylist"] || [bid hasPrefix:@"FElib"] || [bid hasPrefix:@"FEhist"]) return sections;   // danh sách phát, Xem sau, Tải xuống…: không có gì để lọc, quét chỉ tốn thời gian
@@ -598,6 +601,10 @@ static NSArray *AutoACFilterFeedSections(id receiver, NSArray *sections) {
             continue;
         }
         [filtered addObject:section];
+    }
+    {
+        double ms = (CACurrentMediaTime() - secT0) * 1000.0;
+        if (ms > 40.0) AutoACEvent(@"lọc section chậm: %.0fms · %lu section · mã=%@ · tab=%@", ms, (unsigned long)sections.count, bid ?: @"-", gListTabIdent ?: @"-");
     }
     return filtered;
 }
