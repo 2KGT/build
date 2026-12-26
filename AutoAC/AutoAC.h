@@ -458,13 +458,12 @@ void AutoACOpenOwnerChannel(void);
 void AutoACShowVideoInfo(void);
 void AutoACPresentTextTools(NSString *heading, NSString *text, NSString *copiedMsg, NSString *handle);
 
+NSString *AutoACTitlePillTextAt(UIView *root, CGPoint ptInRoot);
 @interface AutoACTitlePill : UIView
 @property (nonatomic, strong) UIVisualEffectView *glass;
 @property (nonatomic, strong) UIView *clip;
 @property (nonatomic, strong) UILabel *titleLabel, *subLabel;
 @property (nonatomic, copy) NSString *marqueeSig;
-- (void)tapped:(UITapGestureRecognizer *)g;
-- (void)pressed:(UILongPressGestureRecognizer *)g;
 @end
 
 // Đồng bộ độ mờ / ẩn của các nút với nút bánh răng để chúng tự ẩn cùng thanh điều khiển của YouTube
@@ -566,6 +565,7 @@ extern NSIndexSet *gSheetHoldRows;
 extern NSArray<NSString *> *gSheetIcons;
 extern BOOL gSheetBoxMessage;
 extern void (^gSheetBackHandler)(void);
+extern __weak UIView *gSheetBackdrop;
 void AutoACReopenDownloadMenu(void);
 void AutoACShowImageViewer(UIImage *image, NSURL *url);
 BOOL AutoACNativeDownloadAvailable(NSString *vid);

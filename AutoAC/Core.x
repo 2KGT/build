@@ -486,6 +486,7 @@ NSIndexSet *gSheetHoldRows = nil;
 BOOL gSheetBoxMessage = NO;   // thông điệp của bảng kế tiếp nằm trong khung (bản dịch), dùng một lần
 NSArray<NSString *> *gSheetIcons = nil;   // tên SF Symbol cho từng dòng của bảng kế tiếp (dùng một lần)
 void (^gSheetHoldHandler)(NSInteger index) = nil;
+__weak UIView *gSheetBackdrop = nil;   // bảng chọn đang hiện (các cử chỉ nhấn giữ toàn cửa sổ phải bỏ qua)
 void (^gSheetBackHandler)(void) = nil;   // nếu đặt: hàng cuối tách thành «Quay lại» (xanh) + «Huỷ» (đỏ); dùng một lần
 @implementation AutoACHoldTarget
 - (void)fire:(UILongPressGestureRecognizer *)g {
@@ -645,6 +646,7 @@ void AutoACPresentSheet(NSString *title, NSString *message, NSArray<NSString *> 
     [blur.contentView addSubview:scroll];
     [backdrop addSubview:card];
     [window addSubview:backdrop];
+    gSheetBackdrop = backdrop;
 
     NSLayoutConstraint *fit = [scroll.heightAnchor constraintEqualToAnchor:stack.heightAnchor constant:24];
     fit.priority = UILayoutPriorityDefaultHigh;

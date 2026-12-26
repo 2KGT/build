@@ -116,6 +116,17 @@ static NSArray<NSDictionary *> *AutoACAudioChoices(NSDictionary *streaming) {
         if (![f[@"mimeType"] hasPrefix:@"audio/mp4"] || ![f[@"url"] isKindOfClass:NSString.class]) continue;
         [out addObject:f];
     }
+    // Bỏ bản chuẩn hoá âm lượng (DRC) và các dòng trùng thông số (cùng bitrate / tần số / dung lượng: chỉ khác thẻ ngôn ngữ ẩn) — trước đây mỗi mức hiện hai lần
+    NSMutableArray *uniq = [NSMutableArray array];
+    NSMutableSet<NSString *> *seen = [NSMutableSet set];
+    for (NSDictionary *f in out) {
+        if ([f[@"isDrc"] boolValue] || [f[@"url"] containsString:@"xtags=drc"] || [f[@"xtags"] containsString:@"drc"]) continue;
+        NSString *key = [NSString stringWithFormat:@"%@|%@|%@", f[@"bitrate"], f[@"audioSampleRate"], f[@"contentLength"]];
+        if ([seen containsObject:key]) continue;
+        [seen addObject:key];
+        [uniq addObject:f];
+    }
+    if (uniq.count) out = uniq;
     [out sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
         long long x = [a[@"bitrate"] longLongValue], y = [b[@"bitrate"] longLongValue];
         if (x != y) return x < y ? NSOrderedDescending : NSOrderedAscending;

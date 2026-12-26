@@ -420,6 +420,7 @@ static void AutoACShowCommentSheet(NSString *text, id node);
 @implementation AutoACCommentHandler
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)o { return YES; }
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
+    if (gSheetBackdrop.superview) return NO;   // đang có bảng chọn: không xử lý nhấn giữ phía sau
     if (![kPrefs boolForKey:kCommentToolsKey]) return NO;
     UIView *cell = AutoACCommentCellAt(g.view, [g locationInView:g.view]);
     return AutoACFindCommentNode(AutoACNodeValue(cell, @"node"), 0) != nil;
@@ -529,6 +530,8 @@ static BOOL AutoACTitleHitRejected(UIView *hit) {
 @implementation AutoACTitleHandler
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)o { return YES; }
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
+    if (gSheetBackdrop.superview) return NO;
+    if (AutoACTitlePillTextAt(g.view, [g locationInView:g.view]).length) return [kPrefs boolForKey:kCommentToolsKey];
     if (![kPrefs boolForKey:kCommentToolsKey]) return NO;
     CGPoint pt = [g locationInView:g.view];
     UIView *cell = AutoACCommentCellAt(g.view, pt);
@@ -542,6 +545,8 @@ static BOOL AutoACTitleHitRejected(UIView *hit) {
 }
 - (void)pressed:(UILongPressGestureRecognizer *)g {
     if (g.state != UIGestureRecognizerStateBegan) return;
+    NSString *pillText = AutoACTitlePillTextAt(g.view, [g locationInView:g.view]);
+    if (pillText.length) { AutoACPresentTextTools(AutoACT(@"Tiêu đề video"), pillText, AutoACT(@"Đã sao chép tiêu đề"), nil); return; }
     UIView *hit = AutoACTitleViewAt(g.view, [g locationInView:g.view]);
     AutoACEvent(@"title long-press: bắt đầu, view=%@", hit ? NSStringFromClass(hit.class) : @"-");
     if (!hit) return;
@@ -769,6 +774,7 @@ static UIImage *AutoACImageOfView(UIView *v, NSURL **urlOut) {
 @implementation AutoACBannerHandler
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)o { return YES; }
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
+    if (gSheetBackdrop.superview) return NO;   // đang có bảng chọn: không xử lý nhấn giữ phía sau
     if (![kPrefs boolForKey:kPostImageKey]) return NO;
     CGPoint pt = [g locationInView:g.view];
     if (AutoACBannerAt(g.view, pt)) return YES;

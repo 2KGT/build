@@ -4180,9 +4180,7 @@ static const void *kAutoACTitleNativeKey = &kAutoACTitleNativeKey;
 @implementation AutoACTitlePill
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self = [super initWithFrame:frame])) {
-        self.userInteractionEnabled = YES;   // trái: vào kênh · phải: thông tin · nhấn giữ: công cụ tiêu đề
-        [self addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tapped:)]];
-        [self addGestureRecognizer:[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(pressed:)]];
+        self.userInteractionEnabled = NO;   // chạm xuyên qua: tên gốc của YouTube (gần như trong suốt) vẫn nhận chạm; nhấn giữ do bộ nhận cử chỉ toàn cửa sổ xử lý
         _glass = AutoACMakeGlassViewStyle(YES);
         _glass.userInteractionEnabled = NO;
         _glass.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
@@ -4203,18 +4201,22 @@ static const void *kAutoACTitleNativeKey = &kAutoACTitleNativeKey;
     }
     return self;
 }
-- (void)tapped:(UITapGestureRecognizer *)g {
-    if (g.state != UIGestureRecognizerStateEnded) return;
-    CGPoint p = [g locationInView:self];
-    [[UIImpactFeedbackGenerator.alloc initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
-    if (p.x < CGRectGetWidth(self.bounds) * 0.5) AutoACOpenOwnerChannel(); else AutoACShowVideoInfo();
-}
-- (void)pressed:(UILongPressGestureRecognizer *)g {
-    if (g.state != UIGestureRecognizerStateBegan || self.titleLabel.text.length == 0) return;
-    AutoACPresentTextTools(AutoACT(@"Tiêu đề video"), self.titleLabel.text, AutoACT(@"Đã sao chép tiêu đề"), nil);
-}
 @end
 
+// Tìm khung kính tên video chứa điểm chạm (nhấn giữ vào khung → công cụ tiêu đề dùng chữ của chính khung)
+NSString *AutoACTitlePillTextAt(UIView *root, CGPoint pt) {
+    NSMutableArray<UIView *> *queue = [NSMutableArray arrayWithObject:root];
+    for (NSUInteger visited = 0; queue.count && visited < 600; visited++) {
+        UIView *v = queue.firstObject; [queue removeObjectAtIndex:0];
+        if ([v isKindOfClass:AutoACTitlePill.class] && !v.hidden && v.alpha > 0.05 && v.window) {
+            CGRect r = [v convertRect:v.bounds toView:root];
+            if (CGRectContainsPoint(r, pt)) return ((AutoACTitlePill *)v).titleLabel.text;
+            continue;
+        }
+        [queue addObjectsFromArray:v.subviews];
+    }
+    return nil;
+}
 static NSString *AutoACViewPlainText(UIView *v, CGFloat *fontSize) {
     NSString *text = nil;
     UIFont *font = nil;

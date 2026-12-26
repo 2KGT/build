@@ -96,6 +96,7 @@ static BOOL AutoACScanVisibleChannelPage(UIViewController *vc, NSInteger depth) 
     if (vc.presentedViewController && AutoACScanVisibleChannelPage(vc.presentedViewController, depth + 1)) return YES;
     return NO;
 }
+static BOOL gListTabEverRead = NO;
 static void AutoACRefreshListScope(void) {
     static CFTimeInterval at = -10;
     CFTimeInterval now = CACurrentMediaTime();
@@ -112,7 +113,7 @@ static void AutoACRefreshListScope(void) {
         break;
     }
     if (ident.length && gListTabIdent.length && ![gListTabIdent ?: @"" isEqualToString:ident]) AutoACAction(@"đổi tab: %@ → %@", gListTabIdent.length ? gListTabIdent : @"?", ident);
-    gListTabIdent = ident;
+    if (ident.length) { gListTabIdent = ident; gListTabEverRead = YES; }   // không đọc được thì giữ tab trước (trước đây bị xoá → coi như "chưa biết" → quét mô tả ở mọi tab)
     // Chỉ lọc khi CHẮC CHẮN là Trang chủ. Không đọc được tab thì KHÔNG lọc: lọc nhầm ở Đăng ký/Thư viện để lại khoảng trắng cỡ một ô video.
     gListOnChannelPage = AutoACScanVisibleChannelPage(w.rootViewController, 0);
     gListFilterAllowed = [ident isEqualToString:@"FEwhat_to_watch"] && !gListOnChannelPage;
@@ -553,6 +554,7 @@ static NSArray *AutoACFilterFeedSections(id receiver, NSArray *sections) {
     NSString *bid = AutoACFeedBrowseID(receiver);
     // Lịch sử, thư viện và mọi trang kênh (kể cả tab Trực tiếp của YouTube, tab Shorts của kênh): giữ nguyên toàn bộ
     if ([@[@"FEhistory", @"FElibrary", @"FEplaylist_aggregation"] containsObject:bid ?: @""]) return sections;
+    if ([bid hasPrefix:@"VL"] || [bid hasPrefix:@"FEdownloads"] || [bid hasPrefix:@"FEplaylist"] || [bid hasPrefix:@"FElib"] || [bid hasPrefix:@"FEhist"]) return sections;   // danh sách phát, Xem sau, Tải xuống…: không có gì để lọc, quét chỉ tốn thời gian
     // Mã trang không rõ (trống hoặc "UNKNOWN"): chỉ lọc khi tab đang chọn là Trang chủ / Đăng ký. Tab Bạn và các trang phụ nạp lô riêng mà không mang mã → trước đây bị lọc nhầm (mất hàng Short/shelf của Lịch sử, Danh sách phát)
     if (bid.length == 0 || [bid isEqualToString:@"UNKNOWN"]) {
         if (gListOnChannelPage) return sections;
@@ -661,7 +663,7 @@ void AutoACInstallShortsShelfHooks(void) {
             // Lọc video AI chỉ cần ở Trang chủ / Đăng ký (và tìm kiếm, vốn thuộc tab đang chọn). Ở tab Bạn, Xem sau… không có video AI cần ẩn,
             // mà `description` của từng phần tử là việc rất nặng: báo cáo đo thấy vào tab Bạn bị treo 4,2 giây vì chạy nó cho cả trăm phần tử lịch sử / danh sách phát
             NSString *tabNow = gListTabIdent;
-            BOOL aiTabOK = tabNow.length == 0 || [tabNow isEqualToString:@"FEwhat_to_watch"] || [tabNow isEqualToString:@"FEsubscriptions"];
+            BOOL aiTabOK = (tabNow.length == 0 && !gListTabEverRead) || [tabNow isEqualToString:@"FEwhat_to_watch"] || [tabNow isEqualToString:@"FEsubscriptions"];
             BOOL aiHere = fAI && aiTabOK && !AutoACWatchPageOnScreen() && !(gShortsOnScreenAt > 0 && now - gShortsOnScreenAt < 2.5);
             if (!otherScope && !aiHere)
                 return ((id (*)(id, SEL))original)(self_, selector);
@@ -671,6 +673,10 @@ void AutoACInstallShortsShelfHooks(void) {
                 // Ngân sách thời gian: `description` rất nặng (đo thấy một lượt nạp tab treo 1–3 giây). Mỗi vòng lặp sự kiện tối đa 50ms cho việc này;
                 // hết ngân sách thì phần tử đó tạm để nguyên (chưa ghi kết luận) và được xét lại ở lần gọi sau
                 static double spentMs; static BOOL resetQueued;
+                // Trần theo cửa sổ 3 giây: tổng cộng ≤ 200ms cho việc quét mô tả, quá thì thôi quét tới hết cửa sổ (trước đây nhiều vòng × 50ms cộng lại thành khựng 1–3 giây ở tab Bạn / Xem sau)
+                static double winStart, winSpent;
+                if (now - winStart > 3.0) { winStart = now; winSpent = 0; }
+                if (winSpent > 200.0) return ((id (*)(id, SEL))original)(self_, selector);
                 if (spentMs > 50.0) {
                     if (!resetQueued) { resetQueued = YES; dispatch_async(dispatch_get_main_queue(), ^{ spentMs = 0; resetQueued = NO; }); }
                     return ((id (*)(id, SEL))original)(self_, selector);
@@ -693,7 +699,7 @@ void AutoACInstallShortsShelfHooks(void) {
                     v = 0;
                 }
                 verdict = @(v);
-                spentMs += (CACurrentMediaTime() - t0) * 1000.0;
+                spentMs += (CACurrentMediaTime() - t0) * 1000.0; winSpent += (CACurrentMediaTime() - t0) * 1000.0;
                 objc_setAssociatedObject(self_, kVerdictKey, verdict, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             }
             switch (verdict.integerValue) {
