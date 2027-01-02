@@ -1,10 +1,10 @@
 # 📂 Cấu trúc hệ thống
 
-> ⏱️ Cập nhật **03/01/2027 01:37** (giờ Hà Nội) · 📁 **163** thư mục · 📄 **178949** tệp
+> ⏱️ Cập nhật **03/01/2027 02:02** (giờ Hà Nội) · 📁 **194** thư mục · 📄 **179221** tệp
 >
 > 🕸️ **[Mở đồ thị tương tác](https://2kgt.github.io/build/docs/tree.html)**
 
-📝 *Thay đổi thư mục so với lần quét trước: 🗑️ -31 thư mục đã xoá* — xem chi tiết tại `docs/CHANGELOG.md`
+📝 *Thay đổi thư mục so với lần quét trước: ✨ +31 thư mục mới* — xem chi tiết tại `docs/CHANGELOG.md`
 
 ```text
 🎄 Root/  6 tệp · không đuôi .html .md
@@ -24,6 +24,12 @@
 │   ├── 📁 TwitterHeader/  1 tệp · .h
 │   ├── 📁 YouTubeHeader/  41852 tệp · .h .json .md +1
 │   └── 📁 YouTubeMusicHeader/  33460 tệp · .h .json .md +1
+├── 📁 KeyK/  4 tệp · .md .json không đuôi
+│   ├── 📁 App/  ▸1
+│   ├── 📁 ci/  1 tệp · .sh
+│   ├── 📁 fonts/  3 tệp · .txt .ttf
+│   ├── 📁 iOS/  3 tệp · .yml không đuôi  ▸6
+│   └── 📁 TelexCore/  2 tệp · .json .swift  ▸1
 ├── 📁 Liquid/  7 tệp · không đuôi .x .md +1
 ├── 📁 Twitter/  4 tệp · không đuôi .plist
 ├── 📁 wloc/  4 tệp · không đuôi .jpg .md
