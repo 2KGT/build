@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# version: 3.2.2 | 2027-01-02 | ngày phát hành ghi dd/mm/yyyy (trước đây yyyy-mm-dd, lệch với tin build Tweak) | trước đó 3.2.1 | 2027-01-01 | tên tệp <App>_v<phiên bản>: dấu cách/'_' trong tên app → '-'
+# version: 3.3.0 | 2027-01-03 | thêm chức năng Build Android → APK (plan_android, cmd_android: zipalign + apksigner, ký debug/keystore) | trước đó 3.2.2 | 2027-01-02 | ngày phát hành ghi dd/mm/yyyy (trước đây yyyy-mm-dd, lệch với tin build Tweak)
 # .github/scripts/package_engine.py
 """
 ĐỘNG CƠ ĐÓNG GÓI – thay cho main.yml + cyan_ts.yml + ipa.yml (+ _build_tweaks.yml đã mất)
@@ -22,6 +22,7 @@ Lệnh con:
 
 MODE (ô Chức năng):
   tweak  tiêm tweak/deb/dự án vào IPA (mặc định, như trước)
+  android (MODE=android) chạy <Dự án>/ci/build.sh → APK vào dist/, rồi căn (zipalign) + ký APK theo SIGN_MODE
   xcode  build dự án Xcode trong repo thành IPA. Dự án Xcode = thư mục có xcode.json + ci/build.sh
          (xcode.json: runner, xcode, go). Ô của chức năng kia phải để mặc định, không thì plan dừng.
 
@@ -74,7 +75,7 @@ from datetime import datetime, timedelta, timezone
 
 import deb_desc      # MARKER của khối 'Cập nhật tự động' — một nguồn duy nhất với build Tweak
 
-__version__ = "3.2.2"   # workflow Package.yml kiểm tra dòng này (REQUIRES_ENGINE)
+__version__ = "3.3.0"   # workflow Package.yml kiểm tra dòng này (REQUIRES_ENGINE)
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get("GITHUB_WORKSPACE") or os.getcwd()
@@ -327,6 +328,14 @@ def find_artifact_run(proj):
 
 def cmd_plan():
     warn_missing_choices()
+    if env("SIGN_MODE", "none").startswith("apk-") and env("MODE") != "android":
+        die("Kiểu ký APK chỉ dùng cho chức năng 'Build Android → APK'.",
+            "Chọn 'Không ký', 'Ký giả (ldid)' hoặc 'Ký chứng chỉ (p12)' cho iOS.")
+    if env("MODE") == "android":
+        return plan_android()
+    if env("ANDROID_PROJECT").strip() not in ("", XCODE_NONE):
+        die("Ô 🤖 Dự án Android chỉ dùng cho chức năng 'Build Android → APK'.",
+            f"Để ô đó là '{XCODE_NONE}', hoặc đổi Chức năng.")
     if env("MODE") == "xcode":
         return plan_xcode()
     if env("XCODE_PROJECT").strip() not in ("", XCODE_NONE):
@@ -497,6 +506,155 @@ def cmd_xcode():
     lines += [f"| `{os.path.basename(p)}` | {os.path.getsize(p) / 1048576:.1f} MB |" for p in ipas]
     summary(lines)
     for p in ipas:
+        log("MAKE", f"✅ {os.path.basename(p)}")
+
+
+# ───────────────────────── Build Android → APK ─────────────────────────
+def is_android_project(name):
+    path = os.path.join(ROOT, name)
+    return os.path.isfile(os.path.join(path, "android.json")) and os.path.isfile(os.path.join(path, "ci", "build.sh"))
+
+
+def android_projects():
+    return [n for n in sorted(os.listdir(ROOT)) if not n.startswith(".") and is_android_project(n)]
+
+
+def plan_android():
+    proj = env("ANDROID_PROJECT").strip()
+    mode = env("SIGN_MODE", "none") or "none"
+    if not proj or proj == XCODE_NONE:
+        die("Chưa chọn dự án Android.", "Chọn dự án ở ô 🤖 Dự án Android. Có sẵn: " + (", ".join(android_projects()) or "(chưa có)"))
+    if not is_android_project(proj):
+        die(f"'{proj}' không phải dự án Android (cần {proj}/android.json và {proj}/ci/build.sh).")
+    if mode in ("fake", "cert"):
+        die("Kiểu ký IPA không dùng cho APK.", "Chọn 'Không ký', 'Ký APK (debug)' hoặc 'Ký APK (keystore)'.")
+    wrong = []
+    if env("PRESET").strip() not in ("", "(chưa chọn)"):
+        wrong.append("1️⃣ Bộ tweak (để '(chưa chọn)')")
+    if env("TOKENS").strip():
+        wrong.append("2️⃣ Thêm tweak (để trống)")
+    if env("IPA_URL").strip():
+        wrong.append("3️⃣ Link IPA (để trống)")
+    if env("OUTPUT").strip() not in ("", "IPA"):
+        wrong.append("4️⃣ Đầu ra (để 'IPA')")
+    if env("OPTIONS").strip() or env("APP_NAME").strip() or env("BUNDLE_ID").strip():
+        wrong.append("6️⃣ Tên app · 7️⃣ Bundle ID (để trống)")
+    if env("XCODE_PROJECT").strip() not in ("", XCODE_NONE):
+        wrong.append("🛠️ Dự án Xcode (để '(không dùng)')")
+    if flag("PUBLISH_IPA"):
+        wrong.append("☁️ Phát hành repo IPA (tắt — APK không vào kho iOS)")
+    if wrong:
+        die("Chức năng 'Build Android → APK' không dùng các ô: " + " · ".join(wrong),
+            "Đưa các ô đó về mặc định, hoặc đổi Chức năng.")
+    if mode == "apk-keystore" and not flag("HAS_KEYSTORE"):
+        die("Chưa có secret keystore để ký APK.",
+            "Thêm trong Settings → Secrets and variables → Actions: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS "
+            "(tuỳ chọn: ANDROID_KEY_PASSWORD, mặc định = mật khẩu keystore).")
+    try:
+        with open(os.path.join(ROOT, proj, "android.json"), encoding="utf-8") as fh:
+            cfg = json.load(fh)
+    except (OSError, ValueError) as e:
+        die(f"{proj}/android.json lỗi: {e}")
+    runner, java = cfg.get("runner") or "ubuntu-latest", str(cfg.get("java") or "17")
+    if not re.fullmatch(r"\d{1,2}", java):
+        die(f"{proj}/android.json: 'java' phải là số phiên bản JDK (vd 17), đang là '{java}'.")
+    for key, val in (("mode", "android"), ("runner", runner), ("java_version", java), ("xcode_version", ""), ("needs_go", False),
+                     ("count", 0), ("needs_theos", False), ("needs_cyan", False), ("needs_ldid", False),
+                     ("needs_dpkg", False), ("needs_fastlane", False)):
+        set_output(key, str(val).lower() if isinstance(val, bool) else val)
+    sign_label = {"none": "không ký (giữ nguyên APK từ build.sh)", "apk-debug": "ký debug (khoá tạm theo lần chạy)",
+                  "apk-keystore": "ký bằng keystore (secret)"}.get(mode, mode)
+    summary(["## 🗺️ Kế hoạch Build Android", "",
+             f"- Phiên bản: workflow **{env('PKG_WORKFLOW_VERSION', '?')}** · engine **{__version__}**",
+             f"- Dự án: **{proj}** (`{proj}/ci/build.sh`)",
+             f"- Runner: **{runner}** · JDK **{java}**",
+             f"- Ký APK: **{sign_label}**"])
+    log("PLAN", f"✅ android {proj} | runner={runner} jdk={java} ký={mode}")
+
+
+def sdk_tool(name):
+    """zipalign / apksigner / aapt2 trong build-tools mới nhất của Android SDK (runner Ubuntu có sẵn), không thì tìm trong PATH."""
+    home = env("ANDROID_HOME") or env("ANDROID_SDK_ROOT")
+    found = glob.glob(os.path.join(home, "build-tools", "*", name)) if home else []
+    found.sort(key=lambda p: [int(x) for x in re.findall(r"\d+", os.path.basename(os.path.dirname(p)))])
+    path = found[-1] if found else shutil.which(name)
+    if not path:
+        die(f"Không tìm thấy {name} trong Android SDK.", "Runner cần có Android SDK build-tools (ubuntu-latest có sẵn).")
+    return path
+
+
+def apk_info(path):
+    """aapt2 dump badging -> {'name','version','bundle','min_sdk'}; {} nếu không đọc được."""
+    try:
+        out = subprocess.run([sdk_tool("aapt2"), "dump", "badging", path], text=True, capture_output=True, check=True).stdout
+    except (subprocess.CalledProcessError, OSError, SystemExit):
+        return {}
+    pick = lambda pat: (re.search(pat, out) or [None, ""])[1]
+    label = pick(r"application-label(?:-vi)?:'([^']*)'") or pick(r"application-label:'([^']*)'")
+    return {"name": label.strip(), "bundle": pick(r"package: name='([^']*)'"),
+            "version": pick(r"versionName='([^']*)'") or pick(r"versionCode='([^']*)'"),
+            "min_sdk": pick(r"sdkVersion:'([^']*)'")}
+
+
+def sign_apk(apk, mode):
+    """Căn (zipalign) rồi ký (apksigner v2/v3) tại chỗ; mật khẩu truyền qua biến môi trường, không lộ trong log."""
+    tmp = tempfile.mkdtemp(prefix="apksign_")
+    aligned = os.path.join(tmp, "aligned.apk")
+    run([sdk_tool("zipalign"), "-f", "-p", "4", apk, aligned])
+    if mode == "apk-keystore":
+        ks, alias = env("ANDROID_KS_PATH"), env("ANDROID_KEY_ALIAS")
+        store_pass = env("ANDROID_KEYSTORE_PASSWORD")
+        key_pass = env("ANDROID_KEY_PASSWORD") or store_pass
+        if not (ks and os.path.isfile(ks) and alias and store_pass):
+            die("Thiếu keystore/alias/mật khẩu để ký APK.", "Kiểm tra 4 secret ANDROID_KEYSTORE_*.")
+    else:
+        ks, alias, store_pass, key_pass = os.path.join(tmp, "debug.jks"), "androiddebugkey", "android", "android"
+        run(["keytool", "-genkeypair", "-keystore", ks, "-storepass", store_pass, "-keypass", key_pass, "-alias", alias,
+             "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000", "-dname", "CN=Android Debug,O=Android,C=US"],
+            capture=True)
+    out = os.path.join(tmp, "signed.apk")
+    run([sdk_tool("apksigner"), "sign", "--ks", ks, "--ks-key-alias", alias, "--ks-pass", "env:KS_PASS", "--key-pass", "env:KEY_PASS",
+         "--v4-signing-enabled", "false", "--out", out, aligned],
+        extra_env={"KS_PASS": store_pass, "KEY_PASS": key_pass})
+    run([sdk_tool("apksigner"), "verify", out])
+    os.replace(out, apk)
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
+def cmd_android():
+    proj = env("ANDROID_PROJECT").strip()
+    if not is_android_project(proj):
+        die(f"'{proj}' không phải dự án Android.")
+    shutil.rmtree(DIST, ignore_errors=True)
+    os.makedirs(DIST)
+    cache = env("CI_CACHE") or os.path.join(tempfile.gettempdir(), "ci-cache")
+    run(["bash", os.path.join("ci", "build.sh")], cwd=os.path.join(ROOT, proj),
+        extra_env={"OUT_DIR": DIST, "CI_CACHE": cache})
+    apks = sorted(glob.glob(os.path.join(DIST, "*.apk")))
+    if not apks:
+        die(f"{proj}/ci/build.sh chạy xong nhưng không có .apk trong dist/.")
+    mode = env("SIGN_MODE", "none")
+    for apk in apks:
+        if mode in ("apk-debug", "apk-keystore"):
+            sign_apk(apk, mode)
+        elif apk.endswith("-unsigned.apk"):
+            print(f"::warning::{os.path.basename(apk)} chưa ký nên không cài được. Chọn 'Ký APK (debug)' hoặc 'Ký APK (keystore)'.")
+    info = apk_info(apks[0])
+    ver = safe_name(info.get("version", ""), "") if info.get("version") else ""
+    if ver and len(apks) == 1:                          # <Dự án>_v<phiên bản>.apk — mỗi phiên bản một tên
+        new = os.path.join(DIST, f"{file_base(proj)}_v{ver}.apk")
+        if new != apks[0]:
+            os.replace(apks[0], new)
+            apks = [new]
+    run_no = env("GITHUB_RUN_NUMBER", "0")
+    set_output("release_name", f"{proj} ({run_no})")
+    write_release_meta(proj, ver or f"run{run_no}", [], apks, bundle=info.get("bundle", ""))
+    lines = ["## 📦 Đầu ra (Build Android)", "", "| Tệp | Dung lượng |", "|-----|-----------|"]
+    lines += [f"| `{os.path.basename(p)}` | {os.path.getsize(p) / 1048576:.1f} MB |" for p in apks]
+    if mode == "apk-debug":
+        lines += ["", "⚠️ Khoá debug tạo mới mỗi lần chạy: APK bản sau **không cài đè** được lên bản trước. Dùng 'Ký APK (keystore)' để cập nhật liền mạch."]
+    summary(lines)
+    for p in apks:
         log("MAKE", f"✅ {os.path.basename(p)}")
 
 
@@ -1032,7 +1190,7 @@ def cmd_make():
         log("MAKE", f"✅ {os.path.basename(p)}")
 
 
-COMMANDS = {"plan": cmd_plan, "resolve": cmd_resolve, "sign": cmd_sign, "make": cmd_make, "xcode": cmd_xcode,
+COMMANDS = {"plan": cmd_plan, "resolve": cmd_resolve, "sign": cmd_sign, "make": cmd_make, "xcode": cmd_xcode, "android": cmd_android,
             "version": lambda: print(__version__)}
 
 if __name__ == "__main__":

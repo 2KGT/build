@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# version: 2.5.0 | 2027-01-02 | mẫu tin thống nhất: ngày luôn dd/mm/yyyy (fmt_date), dòng '⏰ Thời gian' dùng chung (foot_time); tin đóng gói cùng khung tin build (App · Dung lượng · Phiên bản · Bundle ID · Trạng thái → 📝 Mô tả cập nhật); tin build Tweak có nút/dòng 🔄 JSON cập nhật | trước đó 2.4.0 | 2027-01-01 | notify_package() viết lại theo kiểu tin build Tweak
+# version: 2.5.1 | 2027-01-03 | tin đóng gói nhận cả .apk | trước đó 2.5.0 | 2027-01-02 | mẫu tin thống nhất: ngày luôn dd/mm/yyyy (fmt_date), dòng '⏰ Thời gian' dùng chung (foot_time); tin đóng gói cùng khung tin build (App · Dung lượng · Phiên bản · Bundle ID · Trạng thái → 📝 Mô tả cập nhật); tin build Tweak có nút/dòng 🔄 JSON cập nhật
 # .github/scripts/notify.py
 """
 notify.py — TOÀN BỘ thông báo Telegram của repo build (tên file và giao diện giống repo kho).
@@ -940,7 +940,7 @@ def notify_package():
     ok = env("JOB_STATUS", "success") == "success"
     dist = env("DIST_DIR", "dist")
     files = sorted(os.path.join(dist, f) for f in os.listdir(dist)
-                   if f.lower().endswith((".ipa", ".cyan", ".zip", ".deb", ".dylib"))) if os.path.isdir(dist) else []
+                   if f.lower().endswith((".ipa", ".apk", ".cyan", ".zip", ".deb", ".dylib"))) if os.path.isdir(dist) else []
     m = _package_meta(dist) if ok else {}
 
     def mb(n):
