@@ -27,8 +27,8 @@
 | `scripts/modules/twitter_handler.py` | _chưa đánh số_ | — | — |
 | `scripts/modules/yt_handler.py` | **1.2.0** | 2026-12-31 | bỏ qua dự án YouTube Music (bundle ID chứa chuỗi của YouTube) |
 | `scripts/modules/ytmusic_handler.py` | **1.1.0** | 2026-12-30 | tự nối headers/YouTubeMusicHeader vào dự án trước khi build |
-| `scripts/notify.py` | **2.5.0** | 2027-01-02 | mẫu tin thống nhất: ngày luôn dd/mm/yyyy (fmt_date), dòng '⏰ Thời gian' dùng chung (foot_time); tin đóng gói cùng khung tin build (App · Dung lượng · Phiên bản · Bundle ID · Trạng thái → 📝 Mô tả cập nhật); tin build Tweak có nút/dòng 🔄 JSON cập nhật |
-| `scripts/package_engine.py` | **3.2.2** | 2027-01-02 | ngày phát hành ghi dd/mm/yyyy (trước đây yyyy-mm-dd, lệch với tin build Tweak) |
+| `scripts/notify.py` | **2.5.1** | 2027-01-03 | tin đóng gói nhận cả .apk |
+| `scripts/package_engine.py` | **3.3.0** | 2027-01-03 | thêm chức năng Build Android → APK (plan_android, cmd_android: zipalign + apksigner, ký debug/keystore) |
 | `scripts/plan.py` | **1.2.1** | 2026-12-16 | đổi tên lựa chọn 'All' → 'All Project' |
 | `scripts/publish.py` | **2.3.2** | 2027-01-02 | tweak: lỗi ghi JSON cập nhật không còn im lặng — hiện ở bảng hàng đợi (⚠️) + output feed_error; tin Telegram build Tweak có nút 🔄 JSON cập nhật (feed_url) |
 | `scripts/setup_theos.py` | _chưa đánh số_ | — | — |
@@ -48,6 +48,8 @@ File _chưa đánh số_ sẽ được ghi số ở lần sửa tiếp theo củ
 | Ngày | File | Phiên bản | Ghi chú | Commit |
 |------|------|-----------|---------|--------|
 | 2027-01-03 | `workflows/Package.yaml` | 3.12.0 | thêm chức năng 'Build Android → APK' (ô 🤖 Dự án Android, ô Ký thêm 'Ký APK (debug/keystore)', chạy Ubuntu + JDK, đầu ra .apk vào Release; cần package_engine.py 3.3.0) | `cb5fc73` |
+| 2027-01-03 | `scripts/package_engine.py` | 3.3.0 | thêm chức năng Build Android → APK (plan_android, cmd_android: zipalign + apksigner, ký debug/keystore) | `ad937b6` |
+| 2027-01-03 | `scripts/notify.py` | 2.5.1 | tin đóng gói nhận cả .apk | `ad937b6` |
 | 2027-01-02 | `workflows/tweaks.yaml` | 3.15.4 (lần đầu) | tin Telegram nhận FEED_URL (nút 🔄 JSON cập nhật) | `2c62bf1` |
 | 2027-01-02 | `workflows/Visibility.yaml` | 1.0.0 (lần đầu) | công tắc đổi repo build giữa Riêng tư và Công khai chỉ bằng một lần bấm (cần secret ADMIN_PAT có quyền quản trị repo) | `2c62bf1` |
 | 2027-01-02 | `workflows/Package.yaml` | 3.11.2 (lần đầu) | tên tệp IPA <App>-Tên_v<phiên bản>.ipa (chỉ một '_' trước phiên bản) + ghi chú gọn (cần package_engine.py 3.2.1) | `2c62bf1` |
