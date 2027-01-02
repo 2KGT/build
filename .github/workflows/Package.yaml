@@ -1,8 +1,8 @@
-# version: 3.11.2 | 2027-01-01 | tên tệp IPA <App>-Tên_v<phiên bản>.ipa (chỉ một '_' trước phiên bản) + ghi chú gọn (cần package_engine.py 3.2.1) | trước đó 3.11.1 | 2027-01-01 | Release theo quy ước cũ: mỗi phiên bản một Release, tag v<phiên bản>, tiêu đề = tên app thuần (kho Feather lấy tên từ tiêu đề, phiên bản từ tag); bỏ ASSET_KEEP (cần publish.py 2.3.1)
+# version: 3.12.0 | 2027-01-03 | thêm chức năng 'Build Android → APK' (ô 🤖 Dự án Android, ô Ký thêm 'Ký APK (debug/keystore)', chạy Ubuntu + JDK, đầu ra .apk vào Release; cần package_engine.py 3.3.0) | trước đó 3.11.2 | 2027-01-01 | tên tệp IPA <App>-Tên_v<phiên bản>.ipa (chỉ một '_' trước phiên bản) + ghi chú gọn (cần package_engine.py 3.2.1)
 name: Build Multi & Ký IPA · Xcode
 
 # Tên mỗi lần chạy hiện rõ trong danh sách Actions (đỡ phải mở từng cái)
-run-name: ${{ contains(inputs.mode, 'Xcode') && format('🛠️ Xcode {0} · {1}', inputs.xcode_project, inputs.sign) || format('💉 {0} → {1} · {2}', inputs.preset, inputs.output, inputs.sign) }}
+run-name: ${{ contains(inputs.mode, 'Android') && format('🤖 Android {0} · {1}', inputs.android_project, inputs.sign) || contains(inputs.mode, 'Xcode') && format('🛠️ Xcode {0} · {1}', inputs.xcode_project, inputs.sign) || format('💉 {0} → {1} · {2}', inputs.preset, inputs.output, inputs.sign) }}
 
 # ┌─ CHỨC NĂNG (ô đầu tiên) ────────────────────────────────────────────────────
 # │ Tiêm tweak vào IPA  → điền các ô 1️⃣–7️⃣ như dưới, để ô 🛠️ là '(không dùng)'
@@ -11,13 +11,15 @@ run-name: ${{ contains(inputs.mode, 'Xcode') && format('🛠️ Xcode {0} · {1}
 # │   (GitHub không cho ẩn ô theo lựa chọn, nên chặn ở bước Lập kế hoạch, chưa tốn phút macOS.)
 # │   Dự án Xcode = thư mục có xcode.json + ci/build.sh (vd Zontainer/). Thêm dự án mới:
 # │   thêm tên vào options của input 'xcode_project'.
+# │ Build Android → APK → chọn ô 🤖 Dự án Android (thư mục có android.json + ci/build.sh), ô 5 chọn Ký APK. Ô Runner không áp dụng (chạy Ubuntu).
+# │   Ký APK (keystore) cần 3-4 secret: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, (tuỳ chọn) ANDROID_KEY_PASSWORD.
 # │
 # ├─ CÁCH ĐIỀN FORM (💉): đi từ 1 xuống 5, bước 6-7 và các nút cuối có thể bỏ qua ─
 # │ 1 Bộ tweak      một dự án của bạn (AutoAC, AutoDL...) · Chỉ ký IPA · Tự chọn
 # │ 2 Thêm tweak    chỉ dán link tải .deb / .dylib, cách nhau dấu , (hoặc dấu cách); trống nếu bộ ở bước 1 đã đủ
 # │ 3 Link IPA      chỉ cần khi Đầu ra có IPA
 # │ 4 Đầu ra        IPA · .cyan · TrollFools · DEB + dylib · Tất cả
-# │ 5 Ký            Không ký · Ký giả (ldid) · Ký chứng chỉ (p12)
+# │ 5 Ký            Không ký · Ký giả (ldid) · Ký chứng chỉ (p12)  |  Android: Ký APK (debug) · Ký APK (keystore)
 # │ 6 Tên app mới   (trống = giữ nguyên tên gốc) — đổi tên hiển thị khi tiêm tweak, dùng để làm bản nhân bản
 # │ 7 Bundle ID mới (trống = giữ nguyên) — đổi để cài song song với app gốc
 # │ 🚀 Phát hành Releases  → Release của repo kho (tắt mặc định)
@@ -42,12 +44,17 @@ on:
         description: '🔀 Chức năng'
         type: choice
         default: 'Tiêm tweak vào IPA'
-        options: [ 'Tiêm tweak vào IPA', 'Build Xcode → IPA' ]
+        options: [ 'Tiêm tweak vào IPA', 'Build Xcode → IPA', 'Build Android → APK' ]
       xcode_project:
         description: '🛠️ Dự án Xcode (Build Xcode)'
         type: choice
         default: '(không dùng)'
-        options: [ '(không dùng)', 'KeyK', 'Zontainer' ]
+        options: [ '(không dùng)', 'GboardClone', 'Zontainer' ]
+      android_project:
+        description: '🤖 Dự án Android (Build Android)'
+        type: choice
+        default: '(không dùng)'
+        options: [ '(không dùng)', 'AndroidApp' ]
       preset:
         description: '1️⃣ Bộ tweak'
         type: choice
@@ -67,10 +74,10 @@ on:
         default: 'IPA'
         options: [ 'IPA', '.cyan', 'TrollFools', 'DEB + dylib', 'Tất cả' ]
       sign:
-        description: '5️⃣ Ký (Tweak/Xcode)'
+        description: '5️⃣ Ký (iOS: ldid/p12 · Android: APK)'
         type: choice
         default: 'Không ký'
-        options: [ 'Không ký', 'Ký giả (ldid)', 'Ký chứng chỉ (p12)' ]
+        options: [ 'Không ký', 'Ký giả (ldid)', 'Ký chứng chỉ (p12)', 'Ký APK (debug)', 'Ký APK (keystore)' ]
       app_name:
         description: '6️⃣ Tên app mới (None Default)'
         required: false
@@ -138,6 +145,7 @@ jobs:
       mode: ${{ steps.plan.outputs.mode }}
       runner: ${{ steps.plan.outputs.runner }}
       xcode_version: ${{ steps.plan.outputs.xcode_version }}
+      java_version: ${{ steps.plan.outputs.java_version }}
       needs_go: ${{ steps.plan.outputs.needs_go }}
       count: ${{ steps.plan.outputs.count }}
       needs_theos: ${{ steps.plan.outputs.needs_theos }}
@@ -146,10 +154,12 @@ jobs:
       needs_dpkg: ${{ steps.plan.outputs.needs_dpkg }}
       needs_fastlane: ${{ steps.plan.outputs.needs_fastlane }}
     env:
-      PKG_WORKFLOW_VERSION: '3.11.2'
-      REQUIRES_ENGINE: '3.2.1'      # package_engine.py phải từ bản này trở lên
-      MODE: ${{ contains(inputs.mode, 'Xcode') && 'xcode' || 'tweak' }}
+      PKG_WORKFLOW_VERSION: '3.12.0'
+      REQUIRES_ENGINE: '3.3.0'      # package_engine.py phải từ bản này trở lên
+      MODE: ${{ contains(inputs.mode, 'Android') && 'android' || contains(inputs.mode, 'Xcode') && 'xcode' || 'tweak' }}
       XCODE_PROJECT: ${{ inputs.xcode_project }}
+      ANDROID_PROJECT: ${{ inputs.android_project }}
+      PUBLISH_IPA: ${{ inputs.publish_ipa }}
       OUTPUT: ${{ inputs.output }}
       TOKENS: ${{ inputs.extra }}
       PRESET: ${{ inputs.preset }}
@@ -160,13 +170,14 @@ jobs:
       OUT_CYAN: ${{ inputs.output == '.cyan' || inputs.output == 'Tất cả' }}
       OUT_TF: ${{ inputs.output == 'TrollFools' || inputs.output == 'Tất cả' }}
       OUT_DEB: ${{ inputs.output == 'DEB + dylib' || inputs.output == 'Tất cả' }}
-      SIGN_MODE: ${{ inputs.sign == 'Ký giả (ldid)' && 'fake' || inputs.sign == 'Ký chứng chỉ (p12)' && 'cert' || 'none' }}
+      SIGN_MODE: ${{ inputs.sign == 'Ký giả (ldid)' && 'fake' || inputs.sign == 'Ký chứng chỉ (p12)' && 'cert' || inputs.sign == 'Ký APK (debug)' && 'apk-debug' || inputs.sign == 'Ký APK (keystore)' && 'apk-keystore' || 'none' }}
       HAS_CERT: ${{ secrets.SIGN_P12_BASE64 != '' && secrets.SIGN_P12_PASSWORD != '' && secrets.SIGN_PROFILE_BASE64 != '' }}
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       INPUT_CLEAN_BUILD: ${{ (contains(inputs.clean, 'make clean') || contains(inputs.clean, 'Dọn tất cả')) && 'true' || 'false' }}
     steps:
       - name: 🖥️ Kiểm tra ô Runner
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && !contains(inputs.mode, 'Android')
         env:
           RUNNER_IN: ${{ inputs.runner }}
         run: |
@@ -226,14 +237,14 @@ jobs:
   #                          🛠️ build Xcode → IPA → ký IPA → Release
   # ════════════════════════════════════════════════════════════════
   package:
-    name: ${{ needs.plan.outputs.mode == 'xcode' && '🛠️ Build Xcode' || '🔨 Đóng gói' }}
+    name: ${{ needs.plan.outputs.mode == 'android' && '🤖 Build Android' || needs.plan.outputs.mode == 'xcode' && '🛠️ Build Xcode' || '🔨 Đóng gói' }}
     needs: plan
     if: ${{ !inputs.dry_run }}
     outputs:
-      pub_name: ${{ steps.make.outputs.pub_name || steps.xcode.outputs.pub_name }}
-      pub_ver: ${{ steps.make.outputs.pub_ver || steps.xcode.outputs.pub_ver }}
+      pub_name: ${{ steps.make.outputs.pub_name || steps.xcode.outputs.pub_name || steps.android.outputs.pub_name }}
+      pub_ver: ${{ steps.make.outputs.pub_ver || steps.xcode.outputs.pub_ver || steps.android.outputs.pub_ver }}
     # Ô Runner: latest → macos-latest · số (26, 15) → macos-26, macos-15 · nhãn đầy đủ → dùng nguyên · trống → 🛠️ theo <Dự án>/xcode.json, 💉 macos-latest
-    runs-on: ${{ inputs.runner == 'latest' && 'macos-latest' || startsWith(inputs.runner, 'macos-') && inputs.runner || inputs.runner && format('macos-{0}', inputs.runner) || (needs.plan.outputs.mode == 'xcode' && needs.plan.outputs.runner) || 'macos-latest' }}
+    runs-on: ${{ needs.plan.outputs.mode == 'android' && needs.plan.outputs.runner || inputs.runner == 'latest' && 'macos-latest' || startsWith(inputs.runner, 'macos-') && inputs.runner || inputs.runner && format('macos-{0}', inputs.runner) || (needs.plan.outputs.mode == 'xcode' && needs.plan.outputs.runner) || 'macos-latest' }}
     timeout-minutes: 90
     permissions:
       contents: write     # tạo Release
@@ -241,6 +252,7 @@ jobs:
     env:
       MODE: ${{ needs.plan.outputs.mode }}
       XCODE_PROJECT: ${{ inputs.xcode_project }}
+      ANDROID_PROJECT: ${{ inputs.android_project }}
       TOKENS: ${{ inputs.extra }}
       PRESET: ${{ inputs.preset }}
       APP_NAME: ${{ inputs.app_name }}
@@ -250,7 +262,7 @@ jobs:
       OUT_CYAN: ${{ inputs.output == '.cyan' || inputs.output == 'Tất cả' }}
       OUT_TF: ${{ inputs.output == 'TrollFools' || inputs.output == 'Tất cả' }}
       OUT_DEB: ${{ inputs.output == 'DEB + dylib' || inputs.output == 'Tất cả' }}
-      SIGN_MODE: ${{ inputs.sign == 'Ký giả (ldid)' && 'fake' || inputs.sign == 'Ký chứng chỉ (p12)' && 'cert' || 'none' }}
+      SIGN_MODE: ${{ inputs.sign == 'Ký giả (ldid)' && 'fake' || inputs.sign == 'Ký chứng chỉ (p12)' && 'cert' || inputs.sign == 'Ký APK (debug)' && 'apk-debug' || inputs.sign == 'Ký APK (keystore)' && 'apk-keystore' || 'none' }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: 📥 Checkout
@@ -274,7 +286,7 @@ jobs:
       - name: 🙈 Ẩn link IPA khỏi log
         uses: levibostian/action-hide-sensitive-inputs@v1
         with:
-          exclude_inputs: mode,xcode_project,preset,extra,output,sign,app_name,bundle_id,clean,clean_delay_seconds,release,publish_ipa,send_tg,dry_run,runner
+          exclude_inputs: mode,xcode_project,android_project,preset,extra,output,sign,app_name,bundle_id,clean,clean_delay_seconds,release,publish_ipa,send_tg,dry_run,runner
 
       # ── Công cụ: chỉ cài thứ kế hoạch thật sự cần ──────────────────────
       - name: 🛠️ Cài make · ldid
@@ -440,6 +452,34 @@ jobs:
         if: env.MODE == 'xcode'
         run: CI_CACHE="$HOME/ci-cache" python3 .github/scripts/package_engine.py xcode
 
+      # ── 🤖 Build Android → APK (Ubuntu: JDK + Android SDK có sẵn trên runner) ──
+      - name: ☕ Cài JDK + cache Gradle
+        if: env.MODE == 'android'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ needs.plan.outputs.java_version }}
+          cache: gradle
+
+      - name: 🤖 Build Android → APK và ký (android)
+        id: android
+        if: env.MODE == 'android'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ "$SIGN_MODE" = "apk-keystore" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+            export ANDROID_KS_PATH="$RUNNER_TEMP/release.jks"
+          fi
+          CI_CACHE="$HOME/ci-cache" python3 .github/scripts/package_engine.py android
+
+      - name: 🧹 Xoá keystore tạm
+        if: always() && env.MODE == 'android'
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
       - name: 📄 Lưu log Archive khi lỗi
         if: failure() && env.MODE == 'xcode'
         uses: actions/upload-artifact@v7
@@ -450,7 +490,7 @@ jobs:
 
       # Dấu vân tay build: ghi những thứ làm kết quả khác nhau giữa các lần chạy. IPA có chữ ký nên sha256 luôn đổi → với IPA chỉ so kích cỡ và bản công cụ.
       - name: 🔎 Dấu vân tay build (Xcode · SDK · Theos · cyan · sha256)
-        if: always()
+        if: always() && runner.os == 'macOS'
         continue-on-error: true
         env:
           RUNNER_ASKED: ${{ inputs.runner || 'tự động' }}
@@ -528,7 +568,7 @@ jobs:
           REPO_TOKEN: ${{ secrets.REPO_TOKEN }}
           GH_TOKEN: ${{ secrets.REPO_TOKEN }}
           OUTPUT_DIR: dist
-          PUBLISH_EXTS: '.ipa,.cyan,.zip'
+          PUBLISH_EXTS: '.ipa,.apk,.cyan,.zip'
           TAG_PREFIX: 'app-'
           RELEASE_MODE: app          # mỗi phiên bản một Release: tag v<phiên bản>, tiêu đề = tên app, IPA + <App>.json chung
           PROJECT: ${{ needs.package.outputs.pub_name }}
