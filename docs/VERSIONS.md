@@ -37,7 +37,7 @@
 | `workflows/Auto-Retry.yaml` | **1.3.1** | 2026-12-30 | thêm GH_REPO để gh run rerun chạy được khi job không checkout |
 | `workflows/Dump-Unified.yaml` | **3.0.0** | 2026-12-29 | rút gọn: luôn dump đầy đủ, không lọc rác/Swift, bỏ chỉ lấy class và các ô tuỳ chọn phụ; luôn vá @class + tạo Bridge.h |
 | `workflows/Hook-Fix.yaml` | **4.1.1** | 2026-12-29 | bỏ ô runner (luôn Ubuntu) |
-| `workflows/Package.yaml` | **3.11.2** | 2027-01-01 | tên tệp IPA <App>-Tên_v<phiên bản>.ipa (chỉ một '_' trước phiên bản) + ghi chú gọn (cần package_engine.py 3.2.1) |
+| `workflows/Package.yaml` | **3.12.0** | 2027-01-03 | thêm chức năng 'Build Android → APK' (ô 🤖 Dự án Android, ô Ký thêm 'Ký APK (debug/keystore)', chạy Ubuntu + JDK, đầu ra .apk vào Release; cần package_engine.py 3.3.0) |
 | `workflows/Visibility.yaml` | **1.0.0** | 2026-12-30 | công tắc đổi repo build giữa Riêng tư và Công khai chỉ bằng một lần bấm (cần secret ADMIN_PAT có quyền quản trị repo) |
 | `workflows/tweaks.yaml` | **3.15.4** | 2027-01-02 | tin Telegram nhận FEED_URL (nút 🔄 JSON cập nhật) |
 
@@ -47,6 +47,7 @@ File _chưa đánh số_ sẽ được ghi số ở lần sửa tiếp theo củ
 
 | Ngày | File | Phiên bản | Ghi chú | Commit |
 |------|------|-----------|---------|--------|
+| 2027-01-03 | `workflows/Package.yaml` | 3.12.0 | thêm chức năng 'Build Android → APK' (ô 🤖 Dự án Android, ô Ký thêm 'Ký APK (debug/keystore)', chạy Ubuntu + JDK, đầu ra .apk vào Release; cần package_engine.py 3.3.0) | `cb5fc73` |
 | 2027-01-02 | `workflows/tweaks.yaml` | 3.15.4 (lần đầu) | tin Telegram nhận FEED_URL (nút 🔄 JSON cập nhật) | `2c62bf1` |
 | 2027-01-02 | `workflows/Visibility.yaml` | 1.0.0 (lần đầu) | công tắc đổi repo build giữa Riêng tư và Công khai chỉ bằng một lần bấm (cần secret ADMIN_PAT có quyền quản trị repo) | `2c62bf1` |
 | 2027-01-02 | `workflows/Package.yaml` | 3.11.2 (lần đầu) | tên tệp IPA <App>-Tên_v<phiên bản>.ipa (chỉ một '_' trước phiên bản) + ghi chú gọn (cần package_engine.py 3.2.1) | `2c62bf1` |
