@@ -49,7 +49,7 @@ on:
         description: '🛠️ Dự án Xcode (Build Xcode)'
         type: choice
         default: '(không dùng)'
-        options: [ '(không dùng)', 'GboardClone', 'Zontainer' ]
+        options: [ '(không dùng)', 'KeyK', 'Zontainer' ]
       android_project:
         description: '🤖 Dự án Android (Build Android)'
         type: choice
