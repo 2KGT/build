@@ -1,0 +1,263 @@
+# version: 3.0.0 | 2026-12-29 | rút gọn: luôn dump đầy đủ, không lọc rác/Swift, bỏ chỉ lấy class và các ô tuỳ chọn phụ; luôn vá @class + tạo Bridge.h | trước đó 2.4.0 | dump đầy đủ thay hẳn header cũ, chặn dump rỗng/IPA còn mã hoá, dump cả .dylib, che link IPA, bỏ tự gọi Hook-Fix (nay chạy trong lúc build) | trước đó 2.3.1 | sửa gọi Hook-Fix: đúng tên file Hook-Fix.yaml (trước đây Hook-Fix.yml nên không chạy được) | trước đó 2.3.0 | 2026-12-24 | thêm thông báo Telegram cuối lần dump (ô send_tg, mặc định bật; cần TELEGRAM_TOKEN và TELEGRAM_TO; nội dung do notify.py dump tạo) | trước đó 2.2.2 | 2026-11-06 | không tự gọi Hook-Fix khi dump MỘT PHẦN (có điền 'chỉ lấy class') vì dễ tạo 'class mất' giả; còn lại giữ nguyên
+name: Decrypt Dump Unified
+
+# ┌─ BẢNG CẤU HÌNH (thứ tự hiển thị trên GitHub) ──────────────────────────────
+# │ 1. NGUỒN      : ipa_url
+# │ 2. ĐÍCH       : app_name (+ custom_name nếu chọn "Khác")  -> headers/<tên>/
+# │ 3. TỰ ĐỘNG   : dump đầy đủ, vá @class, tạo Bridge.h, so sánh với bản cũ
+# │ 4. THÔNG BÁO  : send_tg (tin Telegram: kết quả, phiên bản app, thay đổi, hook; cần TELEGRAM_TOKEN, TELEGRAM_TO)
+# └─ Tên thư mục phải khớp handler trong scripts/modules/ (xem *_handler.py: HEADER_DIRS)
+on:
+  workflow_dispatch:
+    inputs:
+      ipa_url:
+        description: '📦 Link Decrypt IPA'
+        required: true
+        type: string
+      app_name:
+        description: '📁 Thư mục header'
+        required: true
+        type: choice
+        default: 'YouTubeHeader'
+        options:
+          - BilibiliHDHeader
+          - FacebookHeader
+          - InstagramHeader
+          - SpotifyHeader
+          - TikTokHeader
+          - TwitterHeader
+          - YouTubeHeader
+          - YouTubeMusicHeader
+          - Khác
+      custom_name:
+        description: '✏️ Tên riêng (Khác)'
+        required: false
+        type: string
+      send_tg:
+        description: '📨 Gửi thông báo Telegram'
+        type: boolean
+        default: true
+
+# Không cho 2 lần chạy cùng app đạp nhau khi push
+concurrency:
+  group: dump-${{ inputs.app_name == 'Khác' && inputs.custom_name || inputs.app_name }}
+  cancel-in-progress: false
+
+jobs:
+  dump:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      APP_NAME: ${{ inputs.app_name == 'Khác' && inputs.custom_name || inputs.app_name }}
+      TARGET_DIR: headers/${{ inputs.app_name == 'Khác' && inputs.custom_name || inputs.app_name }}
+      WORK: ${{ github.workspace }}/.work
+
+    steps:
+      - name: 🔒 Kiểm tra tên thư mục
+        run: |
+          # đọc link từ file sự kiện rồi che NGAY, để link không bị in ra phần env của log
+          URL=$(jq -r '.inputs.ipa_url' "$GITHUB_EVENT_PATH")
+          echo "::add-mask::$URL"
+          echo "IPA_URL=$URL" >> "$GITHUB_ENV"
+          case "$APP_NAME" in
+            "Khác"|"."|*/*|*..*|"")
+              echo "❌ Tên thư mục không hợp lệ. Chọn một tên có sẵn, hoặc chọn 'Khác' và nhập 'Tên riêng' (không chứa / hoặc ..)"; exit 1 ;;
+          esac
+
+      - name: 📥 Checkout
+        uses: actions/checkout@v7
+
+      - name: 🛠️ Cài ipsw
+        run: |
+          brew install --formula blacktop/tap/ipsw
+          ipsw version
+
+      - name: 📦 Tải và giải nén IPA
+        run: |
+          mkdir -p "$WORK"
+          RESULT=$(curl -sSL -A "Mozilla/5.0" --connect-timeout 20 --max-time 1800 --retry 2 --retry-delay 5 --retry-all-errors \
+                   -o "$WORK/app.ipa" -w '%{http_code} %{url_effective}' "$IPA_URL" || true)
+          HTTP="${RESULT%% *}"
+          FINAL_HOST=$(printf '%s' "${RESULT#* }" | sed -E 's#^(https?://[^/]+).*#\1#')   # chỉ hiện tên miền, tránh lộ token trong URL
+          if [ "$HTTP" != "200" ]; then
+            echo "::error::Tải IPA thất bại: HTTP ${HTTP:-000} (máy chủ cuối: ${FINAL_HOST:-không kết nối được})"
+            case "$HTTP" in
+              503|429|502|504) echo "💡 Máy chủ chứa file từ chối hoặc quá tải với GitHub runner (hay gặp với link rút gọn, Google Drive, host chặn IP máy chủ). Dùng link tải TRỰC TIẾP ổn định: GitHub Release, Dropbox (?dl=1), Cloudflare R2 / S3." ;;
+              401|403) echo "💡 Link cần đăng nhập, đã hết hạn hoặc bị chặn. Tạo link công khai mới." ;;
+              404|410) echo "💡 Link hỏng hoặc file đã bị xoá." ;;
+              *) echo "💡 Không kết nối được (DNS, timeout hoặc link sai). Thử mở link trên trình duyệt để kiểm tra." ;;
+            esac
+            exit 1
+          fi
+          if ! unzip -tq "$WORK/app.ipa" > /dev/null 2>&1; then
+            echo "::error::Tải được nhưng KHÔNG phải file IPA ($(file -b "$WORK/app.ipa" | cut -c1-60))."
+            echo "💡 Nhiều khả năng link dẫn tới trang web (cần bấm nút tải) chứ không phải file trực tiếp."
+            exit 1
+          fi
+          unzip -q "$WORK/app.ipa" -d "$WORK/extracted"
+          APP_DIR=$(find "$WORK/extracted/Payload" -maxdepth 1 -name "*.app" | head -1)
+          [ -n "$APP_DIR" ] || { echo "❌ Không thấy .app trong Payload"; exit 1; }
+          MAIN_EXEC=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$APP_DIR/Info.plist" 2>/dev/null || true)
+          echo "📱 App: $(basename "$APP_DIR") | Binary chính: ${MAIN_EXEC:-không rõ}"
+          if [ -n "$MAIN_EXEC" ] && otool -l "$APP_DIR/$MAIN_EXEC" | grep -Eq 'cryptid +1'; then
+            echo "::error::IPA chưa decrypt (binary $MAIN_EXEC còn mã hoá) — không dump được."; exit 1
+          fi
+          echo "MAIN_EXEC=$MAIN_EXEC" >> "$GITHUB_ENV"
+          APP_VER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_DIR/Info.plist" 2>/dev/null || true)
+          APP_BID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_DIR/Info.plist" 2>/dev/null || true)
+          # chỉ giữ ký tự an toàn (số phiên bản / bundle id) vì giá trị này đi vào GITHUB_ENV
+          echo "APP_VERSION=$(printf '%s' "$APP_VER" | tr -cd '[:alnum:]._-')" >> "$GITHUB_ENV"
+          echo "APP_BUNDLE_ID=$(printf '%s' "$APP_BID" | tr -cd '[:alnum:]._-')" >> "$GITHUB_ENV"
+          echo "🏷️ Phiên bản: ${APP_VER:-không rõ} | Bundle: ${APP_BID:-không rõ}"
+
+      - name: ⚡ Dump toàn bộ Mach-O (header thô + danh sách class)
+        run: |
+          RAW="$WORK/raw"; mkdir -p "$RAW"
+          : > "$WORK/classnames.txt"
+
+          find "$WORK/extracted/Payload" -type f \
+            \( ! -name "*.*" -o -name "*.dylib" -o -name "${MAIN_EXEC:-_}" \) ! -name "CodeResources" ! -name "PkgInfo" > "$WORK/bin_list.txt"
+
+          while IFS= read -r BIN; do
+            file -b "$BIN" | grep -q "Mach-O" || continue
+            echo "🏗️ $(basename "$BIN")"
+            ipsw class-dump "$BIN" --headers -o "$RAW" || echo "⚠️ class-dump lỗi: $(basename "$BIN")"
+            # Tên class ObjC thật lấy từ section __objc_classname (sạch hơn nhiều so với `strings`)
+            otool -v -s __TEXT __objc_classname "$BIN" 2>/dev/null \
+              | awk '/^[0-9a-fA-F]+[ \t]+/ {print $2}' >> "$WORK/classnames.txt" || true
+          done < "$WORK/bin_list.txt"
+
+          echo "📊 Header thô: $(find "$RAW" -type f -name '*.h' | wc -l)"
+          echo "🧬 Tên class thu được: $(sort -u "$WORK/classnames.txt" | wc -l)"
+          if [ -z "$(find "$RAW" -type f -name '*.h' -print -quit)" ]; then
+            echo "::error::class-dump không tạo được header nào — dừng, giữ nguyên bản dump cũ."; exit 1
+          fi
+
+      - name: 📸 Chụp bản dump cũ (để so sánh)
+        run: |
+          mkdir -p "$WORK/old_dump"
+          if [ -d "$TARGET_DIR" ]; then
+            cp -R "$TARGET_DIR"/. "$WORK/old_dump"/
+            echo "📸 Đã chụp $(find "$WORK/old_dump" -maxdepth 1 -name '*.h' | wc -l | tr -d ' ') header cũ"
+          else
+            echo "📸 Chưa có dump cũ (lần đầu cho thư mục này)"
+          fi
+
+      - name: 🧺 Gom và vá header (trên bản staging)
+        run: |
+          RAW="$WORK/raw"; STAGE="$WORK/stage"
+          rm -rf "$STAGE"; mkdir -p "$STAGE"
+
+          # 1. Lấy toàn bộ header
+          find "$RAW" -type f -name "*.h" -exec cp -f {} "$STAGE/" \;
+          echo "📦 Header: $(find "$STAGE" -type f -name '*.h' | wc -l)"
+
+          # 2. Khử include nội bộ (giữ import hệ thống dạng <...>)
+          find "$STAGE" -type f -name "*.h" -exec \
+            sed -i '' -e '/#include "/d' -e '/#import "/{/<.*>/!d;}' {} +
+
+          # 3. Vá forward declaration (chạy trên staging mới nên không bao giờ bị chèn lặp)
+          cat > "$WORK/patch.txt" <<'EOF'
+          // [vanpatch]
+          @class NSObject, NSString, NSArray, NSDictionary, UIView, UIViewController;
+          @protocol NSObject, NSCopying, NSCoding;
+          EOF
+          # (heredoc bên trên được YAML cắt thụt lề nên EOF nằm đúng cột 0)
+          find "$STAGE" -type f -name "*.h" -print0 | while IFS= read -r -d '' f; do
+            grep -q '\[vanpatch\]' "$f" && continue
+            { cat "$WORK/patch.txt"; cat "$f"; } > "$f.tmp" && mv "$f.tmp" "$f"
+          done
+
+          if [ -z "$(find "$STAGE" -type f -name '*.h' -print -quit)" ]; then
+            echo "::error::Không còn header nào — dừng, giữ nguyên bản dump cũ."; exit 1
+          fi
+
+          # 4. Đồng bộ vào repo
+          mkdir -p "$TARGET_DIR"
+          # dump đầy đủ: bỏ header cũ, nếu không class đã mất vẫn còn file và hook hỏng không bị phát hiện
+          find "$TARGET_DIR" -maxdepth 1 -type f -name '*.h' ! -name 'Bridge.h' -delete
+          find "$STAGE" -type f -name "*.h" ! -name "Bridge.h" -exec cp -f {} "$TARGET_DIR/" \;
+          echo "📦 Thư mục app hiện có $(find "$TARGET_DIR" -maxdepth 1 -name '*.h' | wc -l) header"
+
+      - name: 💎 Tạo Bridge.h (cầu nối @class)
+        run: |
+          # Bridge.h nằm ngay trong headers/<app>/ vì handler (twitter/bilibili...) và Tweak.x
+          # import dạng "<App>Header/Bridge.h". Không bị sed/patch đụng vào vì các bước đó chỉ chạy trên staging.
+          BRIDGE="$TARGET_DIR/Bridge.h"
+          CLASSLIST="$TARGET_DIR/ClassList.txt"
+          mkdir -p "$TARGET_DIR"
+
+          {
+            # Tên class từ binary
+            cat "$WORK/classnames.txt"
+            # Tên class từ toàn bộ header thô 
+            ls "$WORK/raw" 2>/dev/null | sed -n 's/\.h$//p'
+            # Gộp với bridge cũ (nếu không clean) để không mất class của lần chạy trước
+            if [ -f "$BRIDGE" ]; then sed -n 's/^@class \(.*\);$/\1/p' "$BRIDGE"; fi
+          } | grep -E '^[A-Za-z][A-Za-z0-9_]{2,}$' | sort -u > "$WORK/bridge_names.txt"
+
+          {
+            echo "// Bridge Header tự sinh – KHÔNG sửa tay"
+            echo "#pragma once"
+            echo "#import <Foundation/Foundation.h>"
+            echo "#import <UIKit/UIKit.h>"
+            echo
+            sed 's/.*/@class &;/' "$WORK/bridge_names.txt"
+          } > "$BRIDGE"
+
+          cp -f "$WORK/bridge_names.txt" "$CLASSLIST"
+          echo "💎 Bridge.h + ClassList.txt: $(wc -l < "$WORK/bridge_names.txt") class"
+
+      - name: 🪝 So sánh với bản cũ & fingerprint hook (CHANGES.md)
+        continue-on-error: true
+        run: |
+          python3 .github/scripts/hooks.py dump-report \
+            --dump "$APP_NAME" --old "$WORK/old_dump" --new "$WORK/stage" --out "$TARGET_DIR" \
+            --version "${APP_VERSION:-}" --bundle "${APP_BUNDLE_ID:-}"
+
+      - name: 🚀 Commit và push
+        run: |
+          git config user.name "GitHub Action"
+          git config user.email "action@github.com"
+          git add -A headers/
+          if git diff --cached --quiet; then
+            echo "Không có thay đổi để commit."; exit 0
+          fi
+          git commit -m "🚀 Dump: $APP_NAME [unified]"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin "$GITHUB_REF_NAME" && git push && exit 0
+            echo "⚠️ Push lần $i thất bại, thử lại..."; sleep 3
+          done
+          exit 1
+
+      - name: 📋 Tóm tắt
+        if: always()
+        run: |
+          {
+            echo "### Dump \`$APP_NAME\`"
+            echo "- Header trong repo: $(find "$TARGET_DIR" -maxdepth 1 -name '*.h' 2>/dev/null | wc -l)"
+            [ -f "$TARGET_DIR/Bridge.h" ] && echo "- Bridge: $(grep -c '^@class' "$TARGET_DIR/Bridge.h") class"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 📨 Thông báo Telegram
+        if: ${{ always() && !cancelled() && inputs.send_tg }}
+        continue-on-error: true
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_TO: ${{ secrets.TELEGRAM_TO }}
+          JOB_STATUS: ${{ job.status }}
+          GITHUB_TOKEN: ${{ github.token }}          # để notify.py tự dò bước lỗi
+          FIX_HOOKS: 'false'
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -f .github/scripts/notify.py ]; then
+            python3 .github/scripts/notify.py dump || true
+          else
+            echo "ℹ️ Không có notify.py (có thể lỗi từ bước đầu, trước khi checkout) — bỏ qua thông báo."
+          fi
+
+      - name: 🗑️ Dọn rác
+        if: always()
+        run: rm -rf "$WORK"

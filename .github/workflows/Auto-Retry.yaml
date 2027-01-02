@@ -1,0 +1,130 @@
+# version: 1.3.1 | 2026-12-30 | thêm GH_REPO để gh run rerun chạy được khi job không checkout | trước đó 1.3.0 | 2026-12-30 | chỉ xử lý run do bấm tay (workflow_dispatch); run do push (upload file) thì bỏ qua, không tự chạy lại | trước đó 1.1.1 | 2026-12-30 | tin Telegram ghi mốc 2 phút | trước đó 1.1.0 | 2026-12-30 | thêm job 'stall': run bị hủy bởi job Canh hàng chờ Mac (tweaks.yaml 3.15.0) → chạy lại cả run 1 lần; kẹt tiếp thì dừng + báo Telegram | trước đó 1.0.0 | 2026-12-29 | tự nhận diện lỗi hạ tầng của workflow tweaks (job chưa nhận được máy / máy macOS khởi động hỏng) → chạy lại ĐÚNG job đó 1 lần; vẫn lỗi thì dừng, ghi tóm tắt + báo Telegram. Lỗi build thật (do code) thì KHÔNG chạy lại
+# .github/workflows/Auto-Retry.yaml
+name: Activate Auto Retry Build Error
+
+# Một run không tự chạy lại chính nó khi đang chạy → dùng workflow riêng, kích hoạt khi tweaks.yaml kết thúc.
+# Cần: file này nằm ở nhánh mặc định (main). Tên trong 'workflows' phải trùng dòng 'name:' của tweaks.yaml.
+on:
+  workflow_run:
+    workflows: ["Build Multi Mode Tweaks"]
+    types: [completed]
+
+permissions:
+  actions: write      # chạy lại job
+  contents: read
+
+jobs:
+  retry:
+    name: 🔁 Nhận diện lỗi hạ tầng
+    if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}   # job không checkout: gh cần biết repo
+      REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      RUN_URL: ${{ github.event.workflow_run.html_url }}
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_TO: ${{ secrets.TELEGRAM_TO }}
+    steps:
+      - name: 🔎 Phân loại lỗi và chạy lại 1 lần
+        run: |
+          set -uo pipefail
+          # Dấu hiệu lỗi hạ tầng trong chú thích (annotation) của job
+          INFRA_RE='not acquired by Runner|lost communication|shutdown signal|encountered an error while running|Internal server error|runner.*(offline|unavailable)|failed to (start|provision)'
+
+          jobs=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" --jq '.jobs[] | select(.conclusion=="failure") | {id, name, runner: (.runner_name // ""), steps: (.steps | length), first_fail: ([.steps[]? | select(.conclusion=="failure") | .name][0] // "")} | @base64') || { echo "::warning::Không đọc được danh sách job"; exit 0; }
+
+          infra_ids=""; infra_names=""; real_names=""; notes=""
+          for row in $jobs; do
+            j=$(echo "$row" | base64 -d)
+            id=$(jq -r .id <<<"$j"); name=$(jq -r .name <<<"$j")
+            runner=$(jq -r .runner <<<"$j"); steps=$(jq -r .steps <<<"$j"); ff=$(jq -r .first_fail <<<"$j")
+            ann=$(gh api "repos/$REPO/check-runs/$id/annotations" --jq '[.[].message] | join(" | ")' 2>/dev/null || echo "")
+            why=""
+            [ -z "$runner" ]            && why="chưa nhận được máy chạy"
+            [ "$steps" = "0" ]          && why="${why:-không có bước nào được chạy}"
+            [ "$ff" = "Set up job" ]    && why="${why:-máy khởi động hỏng (Set up job)}"
+            if [ -z "$why" ] && echo "$ann" | grep -Eiq "$INFRA_RE"; then why="máy bị ngắt giữa chừng"; fi
+            if [ -n "$why" ]; then
+              infra_ids="$infra_ids $id"; infra_names="${infra_names}• $name — $why"$'\n'
+              [ -n "$ann" ] && notes="${notes}${name}: ${ann:0:300}"$'\n'
+            else
+              real_names="${real_names}• $name — lỗi trong bước: ${ff:-không rõ}"$'\n'
+            fi
+          done
+
+          {
+            echo "## 🔁 Tự chạy lại khi lỗi hạ tầng"
+            echo "Lần chạy thứ **$ATTEMPT** · [$RUN_ID]($RUN_URL)"
+            [ -n "$infra_names" ] && { echo; echo "**Lỗi hạ tầng (không do code):**"; echo "$infra_names"; }
+            [ -n "$real_names" ]  && { echo; echo "**Lỗi build thật (không chạy lại):**"; echo "$real_names"; }
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -z "$infra_ids" ]; then
+            echo "Không có lỗi hạ tầng — bỏ qua (lỗi build thật đã được báo ở bước thông báo của build)."
+            exit 0
+          fi
+
+          if [ "$ATTEMPT" -le 1 ]; then
+            for id in $infra_ids; do
+              gh run rerun "$RUN_ID" --job "$id" && echo "🔁 Đã chạy lại job $id" || echo "::warning::Không chạy lại được job $id"
+            done
+            echo "- ⏳ Đã chạy lại các job trên 1 lần." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          # Đã thử lại 1 lần mà vẫn lỗi → dừng, ghi nhận, báo
+          echo "- ⛔ Đã thử lại 1 lần vẫn lỗi hạ tầng → dừng, không chạy lại nữa." >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::Lỗi hạ tầng GitHub sau 1 lần thử lại — dừng."
+          if [ -n "${TELEGRAM_TOKEN:-}" ] && [ -n "${TELEGRAM_TO:-}" ]; then
+            msg=$(printf '❌ BUILD LỖI HẠ TẦNG\n━━━━━━━━━━━━━━\nĐã tự chạy lại 1 lần nhưng vẫn lỗi, đã dừng.\n\n%s\n%s\n🔗 %s' "$infra_names" "$notes" "$RUN_URL")
+            curl -sS -m 20 "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
+              --data-urlencode "chat_id=${TELEGRAM_TO}" --data-urlencode "text=${msg}" \
+              --data-urlencode "disable_web_page_preview=true" >/dev/null || echo "::warning::Không gửi được Telegram"
+          fi
+          exit 1
+
+  stall:
+    name: ⏱️ Build kẹt hàng chờ MacOS
+    if: ${{ github.event.workflow_run.conclusion == 'cancelled' && github.event.workflow_run.event == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}   # job không checkout: gh cần biết repo
+      REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      RUN_URL: ${{ github.event.workflow_run.html_url }}
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_TO: ${{ secrets.TELEGRAM_TO }}
+    steps:
+      - name: 🔎 Run bị hủy bởi canh hàng chờ? Chạy lại 1 lần
+        run: |
+          set -uo pipefail
+          # Dấu hiệu: job 'Canh hàng chờ Mac' đã bắt đầu bước 'HỦY HÀNG CHỜ'. Hủy tay (không có dấu này) thì bỏ qua.
+          n=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" --jq '[.jobs[] | select(.name | startswith("⏱️ Canh hàng chờ")) | select([.steps[]? | select((.name | contains("HỦY HÀNG CHỜ")) and .started_at != null)] | length > 0)] | length') || { echo "::warning::Không đọc được danh sách job"; exit 0; }
+          if [ "${n:-0}" -lt 1 ]; then
+            echo "Run bị hủy tay (không phải do canh hàng chờ) — bỏ qua."
+            exit 0
+          fi
+          if [ "$ATTEMPT" -le 1 ]; then
+            if gh run rerun "$RUN_ID"; then
+              echo "## ⏱️ Build kẹt hàng chờ Mac → đã hủy và chạy lại cả run 1 lần ([$RUN_ID]($RUN_URL))" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::Không chạy lại được run $RUN_ID"
+            fi
+            exit 0
+          fi
+          echo "## ⛔ Build kẹt hàng chờ Mac lần $ATTEMPT → đã chạy lại 1 lần vẫn kẹt, dừng ([$RUN_ID]($RUN_URL))" >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::Kẹt hàng chờ Mac sau 1 lần chạy lại — dừng."
+          if [ -n "${TELEGRAM_TOKEN:-}" ] && [ -n "${TELEGRAM_TO:-}" ]; then
+            msg=$(printf '⏱️ BUILD KẸT HÀNG CHỜ MAC\n━━━━━━━━━━━━━━\nChờ máy macOS quá 2 phút, đã hủy và chạy lại 1 lần nhưng vẫn kẹt, đã dừng.\nThử đổi ô Runner (15 hoặc 26) hoặc chạy lại sau.\n🔗 %s' "$RUN_URL")
+            curl -sS -m 20 "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
+              --data-urlencode "chat_id=${TELEGRAM_TO}" --data-urlencode "text=${msg}" \
+              --data-urlencode "disable_web_page_preview=true" >/dev/null || echo "::warning::Không gửi được Telegram"
+          fi
+          exit 1

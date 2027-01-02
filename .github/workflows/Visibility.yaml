@@ -1,0 +1,57 @@
+# version: 1.0.0 | 2026-12-30 | công tắc đổi repo build giữa Riêng tư và Công khai chỉ bằng một lần bấm (cần secret ADMIN_PAT có quyền quản trị repo)
+name: "Activate Visibility Private/Public"
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "🔒 Chế độ repo"
+        type: choice
+        options:
+          - private
+          - public
+        default: private
+      confirm_public:
+        description: "⚠️ Chỉ khi chọn public: lịch sử commit và log sẽ ai cũng đọc được"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visibility
+  cancel-in-progress: false
+
+jobs:
+  switch:
+    name: "🔒 Đổi chế độ repo"
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      GH_TOKEN: ${{ secrets.ADMIN_PAT || secrets.WORKFLOW_PAT }}
+      GH_REPO: ${{ github.repository }}
+      MODE: ${{ inputs.mode }}
+      CONFIRM: ${{ inputs.confirm_public }}
+    steps:
+      - name: "🔒 Đổi chế độ"
+        run: |
+          set -euo pipefail
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "::error::Thiếu secret ADMIN_PAT (hoặc WORKFLOW_PAT) có quyền quản trị repo."
+            exit 1
+          fi
+          if [ "$MODE" = "public" ] && [ "$CONFIRM" != "true" ]; then
+            echo "::error::Chọn public thì phải tích ô xác nhận."
+            exit 1
+          fi
+          now=$(gh api "repos/$GH_REPO" --jq .visibility)
+          echo "Hiện tại: $now → muốn: $MODE"
+          if [ "$now" = "$MODE" ]; then
+            echo "✅ Đã ở chế độ $MODE, không đổi." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh api -X PATCH "repos/$GH_REPO" -f visibility="$MODE" --jq .visibility
+          after=$(gh api "repos/$GH_REPO" --jq .visibility)
+          [ "$after" = "$MODE" ] || { echo "::error::Đổi không thành công (đang là $after)."; exit 1; }
+          echo "✅ Đã đổi $now → $after" | tee -a "$GITHUB_STEP_SUMMARY"

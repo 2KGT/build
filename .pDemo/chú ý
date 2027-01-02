@@ -1,0 +1,5 @@
+Việc bạn làm một lần cho mỗi tweak: ở nút "Kiểm tra cập nhật" trong giao diện cài đặt, thêm:
+
+objc
+#import "KyicUpdate.h"
+KyicCheckUpdate();

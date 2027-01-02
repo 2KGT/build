@@ -1,0 +1,11 @@
+Package: com.kyic.ytmusic
+Name: Ytmusic
+Version: 0.1.5
+Architecture: iphoneos-arm
+Depends: mobilesubstrate
+Description: Ytmusic (long press + logo YouTube)
+Maintainer: Kyic
+Author: Kyic
+Section: Tweaks
+Depiction: https://2kgt.github.io/
+SileoDepiction: https://raw.githubusercontent.com/2KGT/2KGT.github.io/main/repo/debs.json

@@ -1,0 +1,156 @@
+# version: 4.1.1 | 2026-12-29 | bỏ ô runner (luôn Ubuntu) | trước đó 4.1.0 | bước dọn nhánh hookfix/run-* quá 7 ngày | trước đó 4.0.0 | 2026-12-29 | chỉ còn kiểm tra + sửa hook; build gọi trực tiếp và chờ kết quả; còn hook hỏng → job lỗi kèm báo cáo; việc gộp do tweaks.yaml làm sau khi build thành công
+name: Hook Fix
+
+# Sửa CODE TWEAK (tên class trong %hook) theo header đã dump từ IPA. Header dump không bị sửa.
+#   • Build (tweaks.yaml) gọi: kiểm tra → sửa → kiểm tra lại → đẩy nhánh hookfix/run-<id> cho build dùng
+#   • Chạy tay: mặc định chỉ xem; tắt dry-run để đẩy nhánh bản sửa (bạn tự gộp, hoặc build sẽ tự làm)
+on:
+  workflow_call:
+    inputs:
+      matrix:
+        type: string
+        required: true
+      ref:
+        type: string
+        default: ''
+    outputs:
+      sha:
+        value: ${{ jobs.fix.outputs.sha }}
+      branch:
+        value: ${{ jobs.fix.outputs.branch }}
+      error:
+        value: ${{ jobs.fix.outputs.error }}
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '🔍 Chỉ xem (không đẩy nhánh)'
+        type: boolean
+        default: true
+
+jobs:
+  fix:
+    name: 🔎 Đối chiếu hook
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.hook.outputs.sha }}
+      branch: ${{ steps.hook.outputs.branch }}
+      error: ${{ steps.hook.outputs.error }}
+    steps:
+      - name: 📥 Checkout (đủ lịch sử để dựng fingerprint)
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || '' }}
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: 🪝 Kiểm tra → sửa → kiểm tra lại
+        id: hook
+        env:
+          MATRIX: ${{ inputs.matrix }}
+          OLD_REF: ${{ inputs.ref }}          # có giá trị = build lại bản cũ: chỉ kiểm tra, không sửa
+          DRY: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          H=.github/scripts/hooks.py
+          REPORT="$RUNNER_TEMP/report.md"; : > "$REPORT"
+
+          get() { sed -n "s/^$2=//p" "$1" | tail -n 1; }
+          fail() {
+            echo "error=$1" >> "$GITHUB_OUTPUT"
+            { echo "## ⛔ $1"; cat "$REPORT"; } >> "$GITHUB_STEP_SUMMARY"
+            cat "$REPORT"
+            echo "::error::$1"
+            exit 1
+          }
+          check() {   # đặt BROKEN, DUMPS
+            local out sum; out=$(mktemp); sum=$(mktemp)
+            GITHUB_OUTPUT="$out" GITHUB_STEP_SUMMARY="$sum" python3 "$H" check-all --matrix "$MATRIX" \
+              || { cat "$sum" >> "$REPORT"; fail "Lỗi công cụ: hooks.py check-all không chạy được (xem log bước này)"; }
+            BROKEN=$(get "$out" broken); DUMPS=$(get "$out" broken_dumps); NODUMP=$(get "$out" nodump)
+            { echo "### $1"; cat "$sum"; } >> "$REPORT"
+            [[ "$BROKEN" =~ ^[0-9]+$ ]] || fail "Lỗi công cụ: hooks.py check-all không trả về số hook hỏng"
+          }
+
+          if [ -z "$MATRIX" ]; then   # chạy tay: lấy mọi dự án đang dùng dump
+            P=$(python3 "$H" list-dumps | while read -r d; do [ -z "$d" ] || python3 "$H" projects-for --dump "$d"; done | sort -u)
+            [ -n "$P" ] || { echo "Không có dự án nào hook theo dump."; exit 0; }
+            MATRIX=$(printf '%s\n' "$P" | python3 -c 'import sys,json;print(json.dumps({"project":[l.strip() for l in sys.stdin if l.strip()]}))')
+          fi
+
+          check "Trước khi sửa"
+          [ -z "$NODUMP" ] || fail "Không kiểm tra được hook (thiếu dump): $NODUMP. Chạy Dump-Unified trước"
+          if [ "$BROKEN" = "0" ]; then echo "✅ Không có hook hỏng." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          BEFORE=$BROKEN
+          [ -z "$OLD_REF" ] || fail "$BEFORE hook hỏng ở bản cũ (commit $OLD_REF, dump: $DUMPS). Không tự sửa bản cũ"
+
+          FILES=(); EXTRA=""
+          [ "$DRY" = "true" ] && EXTRA="--dry"
+          IFS=',' read -ra LIST <<< "$DUMPS"
+          for d in "${LIST[@]}"; do
+            [ -n "$d" ] || continue
+            out=$(mktemp); body="$RUNNER_TEMP/$d.md"
+            GITHUB_OUTPUT="$out" python3 "$H" fix --dump "$d" --body "$body" $EXTRA \
+              || fail "Lỗi công cụ: hooks.py fix thất bại với dump $d"
+            grep -q '^pending=' "$out" || fail "Lỗi công cụ: hooks.py fix gặp lỗi với dump $d (xem log bước này)"
+            [ -f "$body" ] && { echo "### Dump $d"; cat "$body"; } >> "$REPORT"
+            if [ "$(get "$out" changed)" = "true" ]; then
+              IFS=',' read -ra F <<< "$(get "$out" files)"; FILES+=("${F[@]}")
+            fi
+          done
+
+          if [ "$DRY" = "true" ]; then { echo "## 🔍 Xem trước: $BEFORE hook hỏng"; cat "$REPORT"; } >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+
+          check "Sau khi sửa"
+          SHA=""; BRANCH=""
+          if [ "${#FILES[@]}" -gt 0 ]; then
+            BRANCH="hookfix/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+            git config user.name "GitHub Action"
+            git config user.email "action@github.com"
+            git checkout -q -b "$BRANCH"
+            git add -- "${FILES[@]}"
+            git commit -q -m "🔧 Tự sửa hook: $DUMPS ($BEFORE → $BROKEN hỏng)"
+            git push -q origin "$BRANCH" || fail "Không đẩy được nhánh bản sửa $BRANCH"
+            SHA=$(git rev-parse HEAD)
+            { echo "### File đã sửa (nhánh $BRANCH)"; echo '```diff'; git show --format= HEAD; echo '```'; } >> "$REPORT"
+          fi
+
+          if [ "$BROKEN" != "0" ]; then
+            fail "Còn $BROKEN hook không tự sửa được (dump: $DUMPS)${BRANCH:+. Bản sửa dở ở nhánh $BRANCH}"
+          fi
+          [ -n "$SHA" ] || fail "Công cụ báo hết hỏng nhưng không có file nào được sửa — kiểm tra hooks.py"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+          { echo "## ✅ Đã sửa $BEFORE hook, chờ build thử rồi gộp"; cat "$REPORT"; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 📨 Báo Telegram khi hook lỗi hoặc đã sửa
+        if: ${{ !cancelled() && (steps.hook.outputs.error != '' || steps.hook.outputs.sha != '') }}
+        continue-on-error: true
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_TO: ${{ secrets.TELEGRAM_TO }}
+          MSG: ${{ steps.hook.outputs.error || 'Đã sửa hết hook hỏng, đang chờ build rồi gộp' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -n "$TELEGRAM_TOKEN" ] && [ -n "$TELEGRAM_TO" ] || exit 0
+          curl -sS -m 20 "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_TO}" \
+            --data-urlencode "text=$(printf '🔧 HOOK-FIX\n%s\n🔗 %s' "$MSG" "$RUN_URL")" >/dev/null || true
+
+      - name: 🧹 Dọn nhánh hookfix cũ
+        if: ${{ always() && !cancelled() }}
+        continue-on-error: true
+        env:
+          KEEP_DAYS: '7'
+        run: |
+          # Nhánh hookfix/run-* chỉ để build dùng và để bạn xem bản sửa dở; quá KEEP_DAYS ngày chưa gộp thì xoá cho gọn
+          now=$(date +%s); limit=$((KEEP_DAYS * 86400)); n=0
+          list=$(git for-each-ref --format='%(refname:strip=3) %(committerdate:unix)' refs/remotes/origin/hookfix/)
+          while read -r name ts; do
+            case "$name" in hookfix/run-*) ;; *) continue ;; esac
+            [ -n "$ts" ] && [ $((now - ts)) -gt "$limit" ] || continue
+            git push -q origin --delete "$name" && n=$((n + 1)) && echo "🗑️ Đã xoá $name"
+          done <<< "$list"
+          [ "$n" -eq 0 ] || echo "- 🧹 Đã dọn $n nhánh hookfix quá ${KEEP_DAYS} ngày" >> "$GITHUB_STEP_SUMMARY"

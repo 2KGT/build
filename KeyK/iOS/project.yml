@@ -1,0 +1,179 @@
+name: KeyK-iOS
+options:
+  bundleIdPrefix: com.vstar
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+packages:
+  TelexCore:
+    path: ../TelexCore
+settings:
+  base:
+    DEVELOPMENT_TEAM: 84T567KMYD
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    MARKETING_VERSION: "2.0.5"
+    CURRENT_PROJECT_VERSION: "103"
+  configs:
+    Release:
+      SWIFT_OPTIMIZATION_LEVEL: "-Osize"
+      LLVM_LTO: YES_THIN
+      DEPLOYMENT_POSTPROCESSING: YES
+      STRIP_INSTALLED_PRODUCT: YES
+targets:
+  KeyKApp:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Keyboard/KeyboardTheme.swift
+      - Keyboard/ThemeSpec.swift
+      - Keyboard/ThemeFx.swift
+      - Keyboard/BuiltinThemes.swift
+      - Keyboard/ThemeAssets.swift
+      - Keyboard/BuiltinFonts.swift
+      - Keyboard/PixelKeys.swift
+      - Keyboard/Wallpaper.swift
+      - Keyboard/KeyEffects.swift
+      - Keyboard/KeyEffectPreview.swift
+      - Keyboard/Kaleido.swift
+      - Keyboard/Drift.swift
+      - Keyboard/MeritGlass.swift
+      - Keyboard/Zodiac.swift
+      - Keyboard/Pride.swift
+      - Keyboard/ThemeFxPack.swift
+      - Keyboard/FootballFx.swift
+      - Keyboard/AquariumFx.swift
+      - Keyboard/CafeFx.swift
+      - Keyboard/KeyboardBuddy.swift
+      - Keyboard/KeyboardBuddyView.swift
+      - Keyboard/AIEye.swift
+      - Keyboard/SwipeTrailStyles.swift
+      - Keyboard/RainbowBorder.swift
+      - Keyboard/MoleGame.swift
+      - Keyboard/Shortcuts.swift
+      - Shared
+      - VTIntelligence/IntelligenceEngine.swift
+      - Keyboard/UserLangModel.swift
+      - Keyboard/UserLMTables.swift
+      - Keyboard/SwipeDecoder.swift
+      - Keyboard/SwipeLexicon.swift
+      - Keyboard/SwipeVocab.swift
+      - Keyboard/SensitiveWords.swift
+      - Keyboard/SeedData.swift
+      - Keyboard/SwipeEnglish.swift
+      - Keyboard/VNLexicon2.swift
+      - Keyboard/VNSuggest.swift
+      - Keyboard/SyllableLM.swift
+      - Keyboard/KeyGeometry.swift
+      - Keyboard/TouchGeometry.swift
+      - Keyboard/EmojiData.swift
+      - path: ios-mau-cau.yml
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vstar.keyk
+        CODE_SIGN_ENTITLEMENTS: App/App.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_CFBundleDisplayName: KeyK
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+    info:
+      path: App/Info.plist
+      properties:
+        ITSAppUsesNonExemptEncryption: false
+        CFBundleURLTypes:
+          - CFBundleURLName: com.vstar.keyk
+            CFBundleURLSchemes: [keyk]
+    dependencies:
+      - target: KeyKKeyboard
+        embed: true
+      - target: VTTranslate
+        embed: true
+        link: false
+      - target: VTIntelligence
+        embed: true
+        link: false
+      - sdk: FoundationModels.framework
+        weak: true
+      - sdk: Translation.framework
+        weak: true
+      - package: TelexCore
+  KeyKKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Keyboard
+      - Shared
+      - path: ios-mau-cau.yml
+        buildPhase: resources
+      - path: ../fonts/Tiny5-Regular.ttf
+        buildPhase: resources
+      - path: ../fonts/OFL-Tiny5-Regular.txt
+        buildPhase: resources
+      - path: ../App/Sources/LunarCalendar.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vstar.keyk.keyboard
+        CODE_SIGN_ENTITLEMENTS: Keyboard/Keyboard.entitlements
+        SWIFT_OBJC_BRIDGING_HEADER: Keyboard/ObjC/KeyKKeyboard-Bridging-Header.h
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: "KeyK"
+    info:
+      path: Keyboard/Info.plist
+      properties:
+        CFBundleDisplayName: "KeyK"
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: false
+            PrefersRightToLeft: false
+            PrimaryLanguage: vi
+            RequestsOpenAccess: true
+    dependencies:
+      - package: TelexCore
+  VTTranslate:
+    type: framework
+    platform: iOS
+    sources:
+      - VTTranslate
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vstar.keyk.translate
+        GENERATE_INFOPLIST_FILE: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        DEFINES_MODULE: NO
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) VT_TRANSLATE_FRAMEWORK"
+    dependencies:
+      - sdk: Translation.framework
+        weak: true
+  VTIntelligence:
+    type: framework
+    platform: iOS
+    sources:
+      - VTIntelligence
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vstar.keyk.intelligence
+        GENERATE_INFOPLIST_FILE: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        DEFINES_MODULE: NO
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) VT_AI_FRAMEWORK"
+    dependencies:
+      - sdk: FoundationModels.framework
+        weak: true
+
+schemes:
+  KeyKApp:
+    build:
+      targets:
+        KeyKApp: all
+    archive:
+      config: Release
