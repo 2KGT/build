@@ -1,0 +1,85 @@
+{
+  "identifier" : "6F3B2C1A",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "69000",
+      "familyShareable" : true,
+      "internalID" : "900000001",
+      "localizations" : [
+        {
+          "description" : "Mở khoá KeyK Plus vĩnh viễn",
+          "displayName" : "KeyK Plus",
+          "locale" : "vi"
+        },
+        {
+          "description" : "Unlock KeyK Plus forever",
+          "displayName" : "KeyK Plus",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.vstar.keyk.plus",
+      "referenceName" : "KeyK Plus",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "25000",
+      "familyShareable" : false,
+      "internalID" : "900000002",
+      "localizations" : [
+        {
+          "description" : "Ủng hộ KeyK",
+          "displayName" : "Ly cà phê ☕",
+          "locale" : "vi"
+        }
+      ],
+      "productID" : "com.vstar.keyk.tip.small",
+      "referenceName" : "Tip small",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "49000",
+      "familyShareable" : false,
+      "internalID" : "900000003",
+      "localizations" : [
+        {
+          "description" : "Ủng hộ KeyK",
+          "displayName" : "Bữa trưa 🍜",
+          "locale" : "vi"
+        }
+      ],
+      "productID" : "com.vstar.keyk.tip.medium",
+      "referenceName" : "Tip medium",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "99000",
+      "familyShareable" : false,
+      "internalID" : "900000004",
+      "localizations" : [
+        {
+          "description" : "Ủng hộ KeyK",
+          "displayName" : "Ủng hộ lớn ❤️",
+          "locale" : "vi"
+        }
+      ],
+      "productID" : "com.vstar.keyk.tip.large",
+      "referenceName" : "Tip large",
+      "type" : "Consumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "900000000",
+    "_locale" : "vi",
+    "_storefront" : "VNM"
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}
